@@ -161,5 +161,34 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 - `AtomicJsonMediaCacheStore`: single JSON file persisted via `<stem>.<uuid>.tmp` + `flush()` + `os.fsync()` + `os.replace()`.
 - Changing file bytes (`sha256`) or analyzer model/prompt (`analyzer_fingerprint`) automatically invalidates cache entries.
 
+## `agentkit.evals` Boundaries (Wave 3)
+
+`agentkit.evals` has zero imports from sibling subpackages (`budget`, `structured`, `batch`, `media`) and zero mandatory third-party dependencies.
+
+### Evaluation & Reporting Flow
+
+```text
+EvalCase ──▶ Layer 1: DeterministicCheck[] (0 tokens)
+                   │
+                   ├── FAIL (short-circuit unless run_judge_on_layer1_fail=True)
+                   │
+                   └── PASS/WARN ──▶ Layer 2: optional RubricJudge
+                                         (errors degrade to WARN)
+                                                    │
+                                                    ▼
+                                       EvalSummary ─▶ render_evaluation_markdown()
+
+trace JSON dir / SQLite call_events (read-only) ──▶ UsageReportBuilder
+                                                           │
+                                                           ▼
+                                              UsageReport ─▶ render_usage_report_markdown()
+```
+
+### Key Protocols (`evals/protocols.py`)
+
+- `DeterministicCheck`: `name: str` and `check(case: EvalCase) -> CheckResult`.
+- `RubricJudge`: `judge(case: EvalCase, checks: tuple[CheckResult, ...]) -> JudgeResult`.
+
+
 
 
