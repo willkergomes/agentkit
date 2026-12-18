@@ -1,0 +1,72 @@
+# Architecture
+
+## Design Principles
+
+1. **Zero-Framework, Stdlib-First Core**: All core subpackages depend strictly on Python 3.11+ stdlib (`sqlite3`, `dataclasses`, `enum`, `typing`, `urllib`, `zoneinfo`, `threading`, `json`). Third-party packages are opt-in extras only.
+2. **Strict Module Isolation**: Each subpackage (`budget`, `structured`, `batch`, `media`, `evals`) uses intra-subpackage relative imports only, communicating externally via PEP 544 `Protocol`s. This enables selective vendoring (`tools/vendor.py`) without pulling unrelated modules.
+3. **Durable Telemetry & Fail-Fast Resilience**: Quota windows, spend totals, calibration stats, in-flight reservations, and circuit breaker state persist in SQLite WAL. Fatal billing/spend-cap errors open the breaker immediately without retry storms.
+4. **Offline-Testable by Design**: All routing, quota window, calibration, and breaker transitions accept an injectable `clock` and mocked `LLMProvider` with zero API token spend.
+
+## `agentkit.budget` Boundaries
+
+```text
+                ┌─────────────────────┐
+CallSpec ──────▶│    BudgetRouter     │◀─── clock() (injectable)
+                │ (Admission Control) │
+                └─┬────────┬────────┬─┘
+                  │        │        │
+      ┌───────────▼──┐ ┌───▼─────┐ ┌▼───────────────┐
+      │TokenEstimator│ │ Quota   │ │ CircuitBreaker │
+      │  (Protocol)  │ │ Ledger  │ │  (per-profile) │
+      └──────────────┘ │(SQLite  │ └────────┬───────┘
+                       │  WAL)   │          │ persists
+                       └────▲────┘          │
+                            └───────────────┘
+```
+
+### Key Protocols (`protocols.py`)
+
+- `LLMProvider`: `invoke(profile, spec) -> ProviderResponse` and `classify_error(exc) -> ProviderError`.
+- `TokenEstimator`: `estimate(spec, profile, calibration=None) -> TokenEstimate`.
+- `QuotaLedger`: usage reads, atomic in-flight `reserve()`/`release_reservation()`, durable `record_call()`, calibration lookup, header reconciliation, circuit breaker persistence, and `prune()`.
+
+### Error Taxonomy (`ErrorKind`)
+
+| Kind | Trigger | Circuit Breaker Action | Retry? |
+| --- | --- | --- | --- |
+| `TRANSIENT_RATE_LIMIT` | RPM/TPM 429 | Keep closed (or open brief cooldown if `retry_after_sec` provided and threshold reached) | Honor `Retry-After` / backoff |
+| `FATAL_QUOTA_DAILY` | Free-tier RPD/TPD exhausted | Open until profile's next daily reset (or `reset_at_utc`) | Route to fallback |
+| `FATAL_SPEND_CAP` | Monthly/project spend cap 429 | Open immediately (long cooldown, default 24h) | No |
+| `AUTH_ERROR` | 401 / 403 | Open immediately (manual intervention / long cooldown) | No |
+| `MODEL_NOT_FOUND` | 404 retired/invalid model | Open immediately (long cooldown) | No |
+| `INVALID_REQUEST` | 4xx client error (bad schema/payload, excl. 401/403/404/429) | Keep closed (do not increment `failure_count`) | No (fix request) |
+| `PROVIDER_5XX` | 500 / 502 / 503 / 504 | Open after `failure_threshold` consecutive errors with exponential cooldown | Limited backoff |
+| `NETWORK` | Timeout / DNS / connection reset | Open after `failure_threshold` consecutive errors with exponential cooldown | Limited backoff |
+
+### SQLite WAL Schema (`ledger.py`)
+
+All timestamps are stored as UTC epoch seconds (`REAL`). `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL`, and `PRAGMA busy_timeout=5000` are configured on connection initialization. Writes execute under a `threading.RLock` + `BEGIN IMMEDIATE` transaction for thread- and process-safety.
+
+Tables:
+- `call_events`: append-only record of estimated vs actual tokens, cost, latency, and timestamp.
+- `reservations`: TTL-expiring in-flight reservations to prevent concurrent TOCTOU over-admission.
+- `calibration_stats`: materialized EWMA `input_ratio_ewma` and sorted-window `p50`/`p90` output and thinking token estimates per `(provider, model, task_type, thinking_level)`.
+- `circuit_breakers`: persisted per-profile breaker state across restarts.
+- `header_snapshots`: latest provider rate-limit headers (`remaining_*`, `reset_at_epoch`).
+
+### Parameterizable Trade-Offs
+
+| Option | Location | Values | Trade-Off |
+| --- | --- | --- | --- |
+| `rate_limit_policy` | `RouterConfig` | `"same_tier_fallback_then_wait"` (default), `"wait"`, `"fallback"` | Balances cost preservation (free tier) vs tail latency |
+| `max_wait_seconds` | `RouterConfig` | `float` (default `30.0`) | Caps how long `WAIT` holds before escalating to fallback |
+| `quota_reset_tz` | `AccountProfile` | `"UTC"` (default), `"America/Los_Angeles"`, any IANA TZ | Aligns daily counters with provider reset clocks (US-DST stdlib fallback on Windows when `tzdata` is absent) |
+| `daily_window_mode` | `AccountProfile` | `"calendar_day"` (default), `"rolling_24h"` | Matches midnight-reset quotas vs rolling 24h limits |
+| `header_mode` | `SQLiteQuotaLedger` | `"conservative"` (default), `"authoritative"`, `"ignore"` | Controls whether provider headers can only tighten limits, override local counts, or be ignored |
+| `safety_margin` | `AccountProfile` | `0.0 < float <= 1.0` (default `0.85`) | Headroom against estimation error and clock skew |
+| `reserve_on_allow` | `RouterConfig` | `bool` (default `True`) | Prevents TOCTOU over-admission across concurrent callers |
+| `enable_thinking_downgrade` | `RouterConfig` | `bool` (default `True`) | Tries lower `thinking_level` before deferring/denying on cost cap |
+
+## Security Note
+
+API keys are never placed in URL query strings. `GeminiRESTProvider` sends credentials exclusively via the `x-goog-api-key` HTTP header.
