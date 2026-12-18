@@ -14,6 +14,7 @@ DailyWindowMode = Literal["rolling_24h", "calendar_day"]
 RateLimitPolicy = Literal["same_tier_fallback_then_wait", "wait", "fallback"]
 HeaderMode = Literal["conservative", "authoritative", "ignore"]
 MediaKind = Literal["image", "video", "audio", "document"]
+Modality = Literal["text", "multimodal"]
 
 
 class ErrorKind(StrEnum):
@@ -85,7 +86,11 @@ class AccountProfile:
     # Quota reset window configuration
     quota_reset_tz: str = "UTC"
     daily_window_mode: DailyWindowMode = "calendar_day"
+    modality_priorities: Mapping[Modality, int] = field(default_factory=dict)
     enabled: bool = True
+
+    def priority_for(self, modality: Modality) -> int:
+        return self.modality_priorities.get(modality, self.priority)
 
     def __post_init__(self) -> None:
         if not (0.0 < self.safety_margin <= 1.0):

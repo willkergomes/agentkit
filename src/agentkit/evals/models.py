@@ -103,3 +103,6 @@ class UsageReport:
     total_cost_usd: float
     by_model: tuple[ModelUsageStats, ...]
     generated_at_utc: datetime
+    peak_rpm_60s: int = 0
+    peak_tpm_60s: int = 0
+    projected_rpd_24h: int = 0

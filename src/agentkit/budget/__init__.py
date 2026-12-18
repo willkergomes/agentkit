@@ -21,6 +21,7 @@ from .models import (
     HeaderMode,
     MediaItem,
     MediaKind,
+    Modality,
     ProviderCallError,
     ProviderError,
     ProviderResponse,
@@ -36,6 +37,7 @@ from .models import (
 )
 from .protocols import LLMProvider, QuotaLedger, TokenEstimator
 from .router import BudgetRouter, RouterConfig
+from .timeout_executor import TimeoutExecutor, TimeoutResult
 
 __all__ = [
     "AccountProfile",
@@ -54,6 +56,7 @@ __all__ = [
     "LLMProvider",
     "MediaItem",
     "MediaKind",
+    "Modality",
     "ProviderCallError",
     "ProviderError",
     "ProviderResponse",
@@ -66,6 +69,8 @@ __all__ = [
     "SQLiteQuotaLedger",
     "ThinkingLevel",
     "Tier",
+    "TimeoutExecutor",
+    "TimeoutResult",
     "TokenEstimate",
     "TokenEstimator",
     "UsageSnapshot",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections import deque
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -11,6 +12,61 @@ from pathlib import Path
 from typing import Any
 
 from .models import ModelUsageStats, UsageReport
+
+_MOCK_EXACT = frozenset({"mock", "fake", "stub", "dummy"})
+_MOCK_PREFIXES = ("mock_", "fake_", "stub_", "dummy_", "test_")
+
+
+def _is_mock_model(model: str) -> bool:
+    low = model.strip().lower()
+    return low in _MOCK_EXACT or low.startswith(_MOCK_PREFIXES)
+
+
+def _parse_epoch_utc(value: Any) -> float | None:
+    if not value:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, datetime):
+        dt = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+        return dt.timestamp()
+    try:
+        dt = datetime.fromisoformat(str(value))
+        return (dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)).timestamp()
+    except ValueError:
+        return None
+
+
+def _compute_peak_metrics(
+    timed_events: list[tuple[float, int]],
+    total_calls: int,
+) -> tuple[int, int, int]:
+    """Return (peak_rpm_60s, peak_tpm_60s, projected_rpd_24h)."""
+    if not timed_events:
+        return 0, 0, total_calls
+
+    ordered = sorted(timed_events, key=lambda pair: pair[0])
+    window: deque[tuple[float, int]] = deque()
+    running_tokens = 0
+    peak_rpm = 0
+    peak_tpm = 0
+
+    for ts, tokens in ordered:
+        window.append((ts, tokens))
+        running_tokens += tokens
+        while window and (ts - window[0][0]) >= 60.0:
+            _, dropped_tokens = window.popleft()
+            running_tokens -= dropped_tokens
+        peak_rpm = max(peak_rpm, len(window))
+        peak_tpm = max(peak_tpm, running_tokens)
+
+    span_sec = ordered[-1][0] - ordered[0][0]
+    if len(ordered) >= 2 and span_sec >= 60.0:
+        projected_rpd = round(total_calls * (86_400.0 / span_sec))
+    else:
+        projected_rpd = total_calls
+
+    return peak_rpm, peak_tpm, projected_rpd
 
 
 @dataclass
@@ -53,15 +109,18 @@ def _build_report(
     succeeded_items: int,
     failed_items: int,
     buckets: dict[str, _ModelAccumulator],
+    timed_events: list[tuple[float, int]],
     clock: Callable[[], datetime] | None,
 ) -> UsageReport:
     by_model = tuple(buckets[m].to_stats(m) for m in sorted(buckets))
+    total_calls = sum(s.calls for s in by_model)
+    peak_rpm, peak_tpm, projected_rpd = _compute_peak_metrics(timed_events, total_calls)
     return UsageReport(
         source=source,
         total_items=total_items,
         succeeded_items=succeeded_items,
         failed_items=failed_items,
-        total_calls=sum(s.calls for s in by_model),
+        total_calls=total_calls,
         total_repair_calls=sum(s.repair_calls for s in by_model),
         total_input_tokens=sum(s.input_tokens for s in by_model),
         total_cached_input_tokens=sum(s.cached_input_tokens for s in by_model),
@@ -70,6 +129,9 @@ def _build_report(
         total_cost_usd=sum(s.total_cost_usd for s in by_model),
         by_model=by_model,
         generated_at_utc=_utc_now(clock),
+        peak_rpm_60s=peak_rpm,
+        peak_tpm_60s=peak_tpm,
+        projected_rpd_24h=projected_rpd,
     )
 
 
@@ -81,12 +143,14 @@ class UsageReportBuilder:
         traces: Iterable[Mapping[str, Any]],
         *,
         source: str = "traces",
+        exclude_mock_models: bool = False,
         clock: Callable[[], datetime] | None = None,
     ) -> UsageReport:
         total_items = 0
         succeeded_items = 0
         failed_items = 0
         buckets: dict[str, _ModelAccumulator] = {}
+        timed_events: list[tuple[float, int]] = []
 
         for trace in traces:
             total_items += 1
@@ -101,16 +165,26 @@ class UsageReportBuilder:
                 if kind not in ("llm_call", "repair"):
                     continue
                 model = str(event.get("model") or "unknown")
+                if exclude_mock_models and _is_mock_model(model):
+                    continue
                 acc = buckets.setdefault(model, _ModelAccumulator())
                 acc.calls += 1
                 if kind == "repair":
                     acc.repair_calls += 1
-                acc.input_tokens += int(event.get("input_tokens") or 0)
-                acc.cached_input_tokens += int(event.get("cached_input_tokens") or 0)
-                acc.output_tokens += int(event.get("output_tokens") or 0)
-                acc.thinking_tokens += int(event.get("thinking_tokens") or 0)
+                in_tok = int(event.get("input_tokens") or 0)
+                cached_tok = int(event.get("cached_input_tokens") or 0)
+                out_tok = int(event.get("output_tokens") or 0)
+                think_tok = int(event.get("thinking_tokens") or 0)
+                acc.input_tokens += in_tok
+                acc.cached_input_tokens += cached_tok
+                acc.output_tokens += out_tok
+                acc.thinking_tokens += think_tok
                 acc.total_cost_usd += float(event.get("cost_usd") or 0.0)
                 acc.total_latency_ms += int(event.get("latency_ms") or 0)
+
+                ts_epoch = _parse_epoch_utc(event.get("timestamp_utc"))
+                if ts_epoch is not None:
+                    timed_events.append((ts_epoch, in_tok + cached_tok + out_tok + think_tok))
 
         return _build_report(
             source=source,
@@ -118,6 +192,7 @@ class UsageReportBuilder:
             succeeded_items=succeeded_items,
             failed_items=failed_items,
             buckets=buckets,
+            timed_events=timed_events,
             clock=clock,
         )
 
@@ -125,6 +200,7 @@ class UsageReportBuilder:
     def from_trace_dir(
         traces_dir: str | Path,
         *,
+        exclude_mock_models: bool = False,
         clock: Callable[[], datetime] | None = None,
     ) -> UsageReport:
         root = Path(traces_dir)
@@ -136,6 +212,7 @@ class UsageReportBuilder:
                 succeeded_items=0,
                 failed_items=0,
                 buckets={},
+                timed_events=[],
                 clock=clock,
             )
 
@@ -145,7 +222,12 @@ class UsageReportBuilder:
             if isinstance(raw, Mapping):
                 traces.append(raw)
 
-        return UsageReportBuilder.from_traces(traces, source=source, clock=clock)
+        return UsageReportBuilder.from_traces(
+            traces,
+            source=source,
+            exclude_mock_models=exclude_mock_models,
+            clock=clock,
+        )
 
     @staticmethod
     def from_ledger_db(
@@ -161,10 +243,16 @@ class UsageReportBuilder:
         conn = sqlite3.connect(uri, uri=True)
         conn.row_factory = sqlite3.Row
         buckets: dict[str, _ModelAccumulator] = {}
+        timed_events: list[tuple[float, int]] = []
         total_rows = 0
         try:
+            cols = {
+                str(r["name"])
+                for r in conn.execute("PRAGMA table_info(call_events);").fetchall()
+            }
+            ts_select = ", ts_epoch" if "ts_epoch" in cols else ""
             rows = conn.execute(
-                """
+                f"""
                 SELECT
                     model,
                     task_type,
@@ -173,7 +261,7 @@ class UsageReportBuilder:
                     actual_output_tokens,
                     actual_thinking_tokens,
                     actual_cost_usd,
-                    latency_ms
+                    latency_ms{ts_select}
                 FROM call_events;
                 """
             ).fetchall()
@@ -185,12 +273,20 @@ class UsageReportBuilder:
                 acc.calls += 1
                 if "repair" in task_type.lower():
                     acc.repair_calls += 1
-                acc.input_tokens += int(row["actual_input_tokens"] or 0)
-                acc.cached_input_tokens += int(row["actual_cached_tokens"] or 0)
-                acc.output_tokens += int(row["actual_output_tokens"] or 0)
-                acc.thinking_tokens += int(row["actual_thinking_tokens"] or 0)
+                in_tok = int(row["actual_input_tokens"] or 0)
+                cached_tok = int(row["actual_cached_tokens"] or 0)
+                out_tok = int(row["actual_output_tokens"] or 0)
+                think_tok = int(row["actual_thinking_tokens"] or 0)
+                acc.input_tokens += in_tok
+                acc.cached_input_tokens += cached_tok
+                acc.output_tokens += out_tok
+                acc.thinking_tokens += think_tok
                 acc.total_cost_usd += float(row["actual_cost_usd"] or 0.0)
                 acc.total_latency_ms += int(row["latency_ms"] or 0)
+                if "ts_epoch" in cols and row["ts_epoch"] is not None:
+                    timed_events.append(
+                        (float(row["ts_epoch"]), in_tok + cached_tok + out_tok + think_tok)
+                    )
         finally:
             conn.close()
 
@@ -200,5 +296,6 @@ class UsageReportBuilder:
             succeeded_items=total_rows,
             failed_items=0,
             buckets=buckets,
+            timed_events=timed_events,
             clock=clock,
         )

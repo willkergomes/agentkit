@@ -189,6 +189,14 @@ trace JSON dir / SQLite call_events (read-only) ──▶ UsageReportBuilder
 - `DeterministicCheck`: `name: str` and `check(case: EvalCase) -> CheckResult`.
 - `RubricJudge`: `judge(case: EvalCase, checks: tuple[CheckResult, ...]) -> JudgeResult`.
 
+## `v0.2.0` Live-Agent Capabilities (Wave 4B)
+
+- **`agentkit.budget`**: `AccountProfile.modality_priorities` (`"text"` vs `"multimodal"`), global `_QuotaPacer` via `RouterConfig.min_interval_seconds` (rolled back on `MODEL_NOT_FOUND`), and non-blocking `TimeoutExecutor` / `TimeoutResult`.
+- **`agentkit.batch`**: `RingBufferJsonlTraceStore` (bounded JSONL rotating atomically to `max_lines` via `tmp + fsync + os.replace`).
+- **`agentkit.evals`**: `UsageReportBuilder` sliding 60-second `peak_rpm_60s` / `peak_tpm_60s`, `projected_rpd_24h`, and `exclude_mock_models`.
+- **`agentkit.media`**: pure-stdlib `prune_directory_lru()` with suffix filtering and filename/stem protection.
+
+
 
 
 

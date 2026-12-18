@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
+from ._pacer import _QuotaPacer
 from .circuit_breaker import CircuitBreaker
 from .estimator import DefaultTokenEstimator
 from .models import (
@@ -17,6 +18,7 @@ from .models import (
     CallSpec,
     ErrorKind,
     HeaderMode,
+    Modality,
     ProviderError,
     RateLimitPolicy,
     RateLimitSnapshot,
@@ -39,6 +41,11 @@ class RouterConfig:
     reservation_ttl_sec: float = 120.0
     enable_thinking_downgrade: bool = True
     thinking_fallback_order: tuple[ThinkingLevel, ...] = ("HIGH", "MEDIUM", "LOW", "NONE")
+    min_interval_seconds: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.min_interval_seconds < 0.0:
+            raise ValueError(f"min_interval_seconds must be >= 0.0, got {self.min_interval_seconds}")
 
 
 @dataclass(frozen=True)
@@ -71,6 +78,7 @@ class BudgetRouter:
         self.config = config or RouterConfig()
         self._clock = clock or (lambda: datetime.now(UTC))
         self.circuit_breaker = circuit_breaker or CircuitBreaker(ledger, clock=self._clock)
+        self._pacer = _QuotaPacer(self.config.min_interval_seconds)
 
     @property
     def profiles(self) -> tuple[AccountProfile, ...]:
@@ -84,13 +92,7 @@ class BudgetRouter:
         return getattr(self.ledger, "header_mode", "conservative")
 
     def _effective_remaining(
-        self,
-        *,
-        limit: int | None,
-        safety_margin: float,
-        used: int,
-        reserved: int,
-        header_remaining: int | None,
+        self, *, limit: int | None, safety_margin: float, used: int, reserved: int, header_remaining: int | None
     ) -> int | None:
         local_rem: int | None = None
         if limit is not None:
@@ -108,12 +110,7 @@ class BudgetRouter:
         return min(local_rem, max(0, header_remaining - reserved))
 
     def _estimate_for(self, profile: AccountProfile, spec: CallSpec) -> TokenEstimate:
-        cal = self.ledger.get_calibration(
-            profile.provider,
-            profile.model,
-            spec.task_type,
-            spec.thinking_level,
-        )
+        cal = self.ledger.get_calibration(profile.provider, profile.model, spec.task_type, spec.thinking_level)
         return self.estimator.estimate(spec, profile, cal)
 
     def _check_capabilities(self, profile: AccountProfile, spec: CallSpec) -> str | None:
@@ -126,26 +123,19 @@ class BudgetRouter:
         return None
 
     def _check_daily_and_budget(
-        self,
-        profile: AccountProfile,
-        estimate: TokenEstimate,
-        usage: UsageSnapshot,
+        self, profile: AccountProfile, estimate: TokenEstimate, usage: UsageSnapshot
     ) -> str | None:
         rem_rpd = self._effective_remaining(
-            limit=profile.rpd,
-            safety_margin=profile.safety_margin,
-            used=usage.requests_today,
-            reserved=usage.reserved_requests_minute,
+            limit=profile.rpd, safety_margin=profile.safety_margin,
+            used=usage.requests_today, reserved=usage.reserved_requests_minute,
             header_remaining=usage.header_remaining_rpd,
         )
         if rem_rpd is not None and rem_rpd < 1:
             return "rpd_exhausted"
 
         rem_tpd = self._effective_remaining(
-            limit=profile.tpd,
-            safety_margin=profile.safety_margin,
-            used=usage.tokens_today,
-            reserved=usage.reserved_tokens_minute,
+            limit=profile.tpd, safety_margin=profile.safety_margin,
+            used=usage.tokens_today, reserved=usage.reserved_tokens_minute,
             header_remaining=usage.header_remaining_tpd,
         )
         if rem_tpd is not None and rem_tpd < estimate.worst_case_total_tokens:
@@ -166,26 +156,18 @@ class BudgetRouter:
         return None
 
     def _check_minute_limits(
-        self,
-        profile: AccountProfile,
-        estimate: TokenEstimate,
-        usage: UsageSnapshot,
-        now_epoch: float,
+        self, profile: AccountProfile, estimate: TokenEstimate, usage: UsageSnapshot, now_epoch: float
     ) -> tuple[bool, float, str]:
         rem_rpm = self._effective_remaining(
-            limit=profile.rpm,
-            safety_margin=profile.safety_margin,
-            used=usage.requests_last_minute,
-            reserved=usage.reserved_requests_minute,
+            limit=profile.rpm, safety_margin=profile.safety_margin,
+            used=usage.requests_last_minute, reserved=usage.reserved_requests_minute,
             header_remaining=usage.header_remaining_rpm,
         )
         rpm_blocked = rem_rpm is not None and rem_rpm < 1
 
         rem_tpm = self._effective_remaining(
-            limit=profile.tpm,
-            safety_margin=profile.safety_margin,
-            used=usage.tokens_last_minute,
-            reserved=usage.reserved_tokens_minute,
+            limit=profile.tpm, safety_margin=profile.safety_margin,
+            used=usage.tokens_last_minute, reserved=usage.reserved_tokens_minute,
             header_remaining=usage.header_remaining_tpm,
         )
         tpm_blocked = rem_tpm is not None and rem_tpm < estimate.worst_case_total_tokens
@@ -254,6 +236,7 @@ class BudgetRouter:
                 ttl_sec=self.config.reservation_ttl_sec,
                 now_utc=now,
             )
+        self._pacer.mark_dispatched(now)
         return RoutingDecision(
             action=action,
             profile=profile,
@@ -285,15 +268,27 @@ class BudgetRouter:
         with self._lock:
             now = self._now()
             now_epoch = now.timestamp()
+            pacer_wait = self._pacer.wait_seconds(now)
+            if pacer_wait > 0.0:
+                return RoutingDecision(
+                    action=RoutingAction.WAIT,
+                    wait_seconds=pacer_wait,
+                    reason="quota_pacer: min_interval_seconds not elapsed",
+                )
             rejected: list[tuple[str, str]] = []
             wait_candidates: list[_WaitCandidate] = []
             batch_profile: AccountProfile | None = None
             first_tier_wait: _WaitCandidate | None = None
-            preferred_profile_id: str | None = None
-
-            enabled_profiles = [p for p in self._profiles if p.enabled]
-            if enabled_profiles:
-                preferred_profile_id = enabled_profiles[0].profile_id
+            modality: Modality = (
+                "multimodal"
+                if (spec.requires_vision or spec.requires_video or bool(spec.media_items))
+                else "text"
+            )
+            enabled_profiles = sorted(
+                (p for p in self._profiles if p.enabled),
+                key=lambda p: (p.priority_for(modality), p.profile_id),
+            )
+            preferred_profile_id = enabled_profiles[0].profile_id if enabled_profiles else None
 
             for profile in enabled_profiles:
                 # If policy is same_tier_fallback_then_wait and we crossed into a different tier,
@@ -478,6 +473,8 @@ class BudgetRouter:
             raise KeyError(f"Unknown profile_id: {profile_id!r}")
         if error.rate_limits is not None:
             self.ledger.reconcile_headers(profile, error.rate_limits, now_utc=self._now())
+        if error.kind == ErrorKind.MODEL_NOT_FOUND:
+            self._pacer.rollback()
         status = self.circuit_breaker.record_error(profile, error)
         if error.kind == ErrorKind.FATAL_SPEND_CAP:
             for sibling in self._profiles:

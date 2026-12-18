@@ -16,7 +16,7 @@ from .models import (
     hash_text,
 )
 from .protocols import CheckpointStore, ItemProcessor, TraceRecorder, TraceStore
-from .recorder import FileTraceStore, FlightRecorder
+from .recorder import FileTraceStore, FlightRecorder, RingBufferJsonlTraceStore
 from .runner import BatchRunner
 
 __all__ = [
@@ -33,6 +33,7 @@ __all__ = [
     "ItemProcessor",
     "ItemStatus",
     "ItemTrace",
+    "RingBufferJsonlTraceStore",
     "RunFingerprint",
     "SQLiteCheckpointStore",
     "TraceEvent",

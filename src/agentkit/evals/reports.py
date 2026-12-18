@@ -88,6 +88,7 @@ def render_usage_report_markdown(
         "",
         f"- **Source**: `{report.source}`",
         f"- **Generated (UTC)**: `{report.generated_at_utc.isoformat()}`",
+        f"- **Peak RPM (60s)**: {report.peak_rpm_60s} | **Peak TPM (60s)**: {report.peak_tpm_60s} | **Projected RPD (24h)**: {report.projected_rpd_24h}",
         "",
         "## Totals",
         "",

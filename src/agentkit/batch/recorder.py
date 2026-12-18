@@ -218,3 +218,74 @@ class FileTraceStore:
         for file_path in files:
             raw = json.loads(file_path.read_text(encoding="utf-8"))
             yield ItemTrace.from_dict(raw)
+
+
+class RingBufferJsonlTraceStore:
+    """Bounded JSONL trace store retaining the newest max_lines entries atomically."""
+
+    def __init__(
+        self,
+        file_path: str | Path,
+        *,
+        max_lines: int = 1_000,
+        enabled: bool = True,
+    ) -> None:
+        if max_lines < 1:
+            raise ValueError(f"max_lines must be >= 1, got {max_lines}")
+        self.file_path = Path(file_path)
+        self.max_lines = max_lines
+        self.enabled = enabled
+        self._lock = threading.RLock()
+
+    def _rewrite_atomic(self, lines: list[str]) -> None:
+        self.file_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = "\n".join(lines) + ("\n" if lines else "")
+        tmp_path = self.file_path.parent / f"{self.file_path.stem}.{uuid.uuid4().hex}.tmp"
+        try:
+            with tmp_path.open("w", encoding="utf-8") as handle:
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_path, self.file_path)
+        except Exception:
+            if tmp_path.exists():
+                tmp_path.unlink()
+            raise
+
+    def record_trace(self, trace: ItemTrace) -> None:
+        if not self.enabled:
+            return
+        compact = json.dumps(trace.to_dict(), ensure_ascii=False, separators=(",", ":"))
+        with self._lock:
+            self.file_path.parent.mkdir(parents=True, exist_ok=True)
+            with self.file_path.open("a", encoding="utf-8") as handle:
+                handle.write(compact + "\n")
+                handle.flush()
+            existing = [
+                ln for ln in self.file_path.read_text(encoding="utf-8").splitlines() if ln.strip()
+            ]
+            if len(existing) > self.max_lines:
+                self._rewrite_atomic(existing[-self.max_lines :])
+
+    def iter_traces(self) -> Iterator[ItemTrace]:
+        with self._lock:
+            if not self.file_path.exists():
+                return
+            lines = self.file_path.read_text(encoding="utf-8").splitlines()
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            try:
+                raw = json.loads(stripped)
+                if isinstance(raw, Mapping):
+                    yield ItemTrace.from_dict(raw)
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+                continue
+
+    def load_trace(self, item_id: str) -> ItemTrace | None:
+        latest: ItemTrace | None = None
+        for trace in self.iter_traces():
+            if trace.item_id == item_id:
+                latest = trace
+        return latest

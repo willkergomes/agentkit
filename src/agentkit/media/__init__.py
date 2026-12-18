@@ -11,6 +11,7 @@ from .models import (
     MediaKind,
 )
 from .protocols import MediaAnalyzer, MediaCacheStore
+from .retention import prune_directory_lru
 
 __all__ = [
     "DEFAULT_MEDIA_EXTENSIONS",
@@ -26,4 +27,5 @@ __all__ = [
     "SQLiteMediaCacheStore",
     "compute_file_sha256",
     "discover_media_assets",
+    "prune_directory_lru",
 ]
