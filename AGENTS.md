@@ -1,6 +1,7 @@
 # AgentKit — Engineering Rules
 
-Read `docs/lessons_and_roadmap.md` for architecture lessons, wave status, and reference files.
+Read `docs/lessons_and_roadmap.md` for architecture lessons, live wave status (SSoT), and reference files.
+See `.agents/` (`ORCHESTRATOR_ARCHITECT.md`, `EXECUTOR.md`) for multi-agent workflow profiles.
 
 ## Non-Negotiable Constraints
 - **Python 3.11+ & Stdlib-First Core**: Zero mandatory third-party runtime dependencies in `src/agentkit/` (`stdlib` + built-in `sqlite3` WAL only). Optional integrations (`tiktoken`, `pydantic`, `httpx`, provider SDKs) belong strictly in `pyproject.toml` extras.
@@ -11,5 +12,8 @@ Read `docs/lessons_and_roadmap.md` for architecture lessons, wave status, and re
 
 ## Workflow & Verification
 - Before implementing a new wave or changing public `Protocol` signatures, present a concise plan and wait for approval.
-- Run `pytest` before marking any task complete.
+- Run `pytest` (including `tests/test_architecture_health.py`), `mypy`, and `ruff` before marking any task complete.
 - Update the wave status checklist in `docs/lessons_and_roadmap.md` when a wave finishes.
+
+## Git Hygiene
+- Create **1 atomic Conventional Commit per wave** and verify a clean `git status` before starting the next wave.

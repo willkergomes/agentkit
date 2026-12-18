@@ -14,6 +14,18 @@ Core modules have **zero mandatory third-party runtime dependencies** (Python 3.
 | `agentkit.media` | **Wave 2C (Implemented)** | Streaming SHA-256 discovery, `MediaPreIndexer`, `SQLiteMediaCacheStore` WAL and `AtomicJsonMediaCacheStore` |
 | `agentkit.evals` | **Wave 3 (Implemented)** | `DualLayerEvaluator` (L1 deterministic + L2 degradable judge), event-sourced `UsageReportBuilder` (traces & read-only SQLite), Markdown report renderers |
 
+## How Applications Compose `agentkit`
+
+Each subpackage stays strictly isolated (zero cross-subpackage imports). Host applications compose them via thin glue:
+
+```mermaid
+flowchart LR
+    Media["MediaPreIndexer (SHA-256 cache)"] --> Batch["BatchRunner (checkpoint + FlightRecorder)"]
+    Batch --> Budget["BudgetRouter (pre-flight + SQLite WAL)"]
+    Budget --> Structured["StructuredPipeline (Normalize -> Verify -> Repair)"]
+    Structured --> Evals["UsageReportBuilder / DualLayerEvaluator"]
+```
+
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) — Module boundaries, PEP 544 protocols, SQLite WAL schemas, and configurable trade-offs.

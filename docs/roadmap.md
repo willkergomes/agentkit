@@ -2,20 +2,10 @@
 
 This document tracks planned evolutions, candidate tweaks, and their trade-offs as `agentkit` matures across waves.
 
-## Wave Plan
+## Wave Status (Single Source of Truth)
 
-### Wave 1 — `agentkit.budget` (Current)
-- Core models, PEP 544 protocols, pre-flight estimator (text + multimodal + cache discount), SQLite WAL ledger with reservations and EWMA/quantile calibration, per-profile circuit breaker, `BudgetRouter`, and stdlib `GeminiRESTProvider`.
-- Phase 3: Offline `pytest` suite (zero token spend).
-- Phase 4: Zero-token routing simulation (`examples/simulate_routing.py`) and selective vendoring CLI (`tools/vendor.py`).
-
-### Wave 2 — Reliability & Throughput Modules
-- `agentkit.structured`: `PipeTableSerializer`, `Normalize -> Verify -> Repair` pipeline with optional `pydantic` integration.
-- `agentkit.batch`: `BatchRunner`, deterministic fingerprint checkpointing (SQLite), `FlightRecorder` trace capture.
-- `agentkit.media`: SHA-256 `MediaPreIndexer` with content-addressed metadata cache.
-
-### Wave 3 — Evaluation & Observability
-- `agentkit.evals`: `DualLayerEvaluator` (deterministic assertions + rubric/judge layer), trace-based `UsageReport`.
+Live wave status and completed checklists live exclusively in [lessons_and_roadmap.md](lessons_and_roadmap.md) (`## 4. Status das Ondas`).
+This document tracks forward-looking `v0.2+` backlog tweaks and architecture decision records (ADRs).
 
 ## Candidate Tweaks & Trade-Offs (`agentkit.budget` Backlog)
 
