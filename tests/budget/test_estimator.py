@@ -14,22 +14,22 @@ from agentkit.budget import (
 
 
 def _profile(**overrides: object) -> AccountProfile:
-    base = dict(
-        profile_id="p1",
-        provider="gemini",
-        account_id="acct-1",
-        model="gemini-test",
-        tier="paid",
-        context_window=128_000,
-        max_output_tokens=2_048,
-        input_cost_per_1m=1.00,
-        cached_input_cost_per_1m=0.25,
-        output_cost_per_1m=4.00,
-        thinking_cost_per_1m=6.00,
-        supports_vision=True,
-        supports_video=True,
-        supports_thinking=True,
-    )
+    base = {
+        "profile_id": "p1",
+        "provider": "gemini",
+        "account_id": "acct-1",
+        "model": "gemini-test",
+        "tier": "paid",
+        "context_window": 128_000,
+        "max_output_tokens": 2_048,
+        "input_cost_per_1m": 1.00,
+        "cached_input_cost_per_1m": 0.25,
+        "output_cost_per_1m": 4.00,
+        "thinking_cost_per_1m": 6.00,
+        "supports_vision": True,
+        "supports_video": True,
+        "supports_thinking": True,
+    }
     base.update(overrides)
     return AccountProfile(**base)  # type: ignore[arg-type]
 

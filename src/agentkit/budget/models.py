@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any, Literal, Mapping
+from typing import Any, Literal
 
 Tier = Literal["free", "paid"]
 ThinkingLevel = Literal["NONE", "LOW", "MEDIUM", "HIGH"]
@@ -193,7 +194,7 @@ class ActualUsage:
     thinking_tokens: int = 0
     cost_usd: float = 0.0
     latency_ms: int = 0
-    timestamp_utc: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp_utc: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     @property
     def total_tokens(self) -> int:

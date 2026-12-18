@@ -28,7 +28,7 @@ def _try_load_tiktoken(encoding_name: str) -> Any | None:
         import tiktoken  # type: ignore[import-not-found]
 
         return tiktoken.get_encoding(encoding_name)
-    except Exception:
+    except (ImportError, KeyError, ValueError, OSError):
         return None
 
 

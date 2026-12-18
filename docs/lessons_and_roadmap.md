@@ -41,3 +41,11 @@ Base de referência: `C:\Users\Will\antigravity\hackerrank-orchestrate-december2
 | Onda 2B | `agentkit.batch` | `run_batch` e tracing em `code/agent/runner.py` |
 | Onda 2C | `agentkit.media` | `code/agent/media_indexer.py`, `code/agent/prompts.py` (prompts de mídia) |
 | Onda 3 | `agentkit.evals` | `code/evaluation/auditor.py`, `code/evaluation/main.py` |
+
+## 4. Status das Ondas
+
+- [x] **Onda 1 — `agentkit.budget`** (modelos, protocolos, estimador, ledger SQLite WAL + calibração EWMA/p50/p90, circuit breaker, router, adaptador Gemini REST stdlib, 34 testes offline `pytest`, `mypy --strict` e `ruff` limpos)
+- [ ] **Onda 2A — `agentkit.structured`** (stub criado; `PipeTableSerializer` e `Normalize -> Verify -> Repair` pendentes)
+- [ ] **Onda 2B — `agentkit.batch`** (stub criado; `BatchRunner`, checkpoint com `run_fingerprint` e `FlightRecorder` pendentes)
+- [ ] **Onda 2C — `agentkit.media`** (stub criado; `MediaPreIndexer` SHA-256 com escrita atômica pendente)
+- [ ] **Onda 3 — `agentkit.evals`** (stub criado; `DualLayerEvaluator` e `UsageReport` pendentes)

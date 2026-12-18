@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from agentkit.budget import (
     AccountProfile,
@@ -39,7 +39,7 @@ def _profile(pid: str = "p1", tz: str = "UTC") -> AccountProfile:
 
 
 def test_fatal_quota_daily_opens_until_reset() -> None:
-    clock = _FakeClock(datetime(2026, 6, 15, 18, 0, tzinfo=timezone.utc))
+    clock = _FakeClock(datetime(2026, 6, 15, 18, 0, tzinfo=UTC))
     profile = _profile(tz="UTC")
     with SQLiteQuotaLedger(":memory:") as ledger:
         cb = CircuitBreaker(ledger, clock=clock)
@@ -61,7 +61,7 @@ def test_fatal_quota_daily_opens_until_reset() -> None:
 
 
 def test_fatal_spend_cap_auth_and_model_not_found_open_immediately() -> None:
-    clock = _FakeClock(datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc))
+    clock = _FakeClock(datetime(2026, 6, 15, 12, 0, tzinfo=UTC))
     cfg = CircuitBreakerConfig(
         spend_cap_cooldown_sec=3600.0,
         auth_error_cooldown_sec=600.0,
@@ -83,7 +83,7 @@ def test_fatal_spend_cap_auth_and_model_not_found_open_immediately() -> None:
 
 
 def test_transient_rate_limit_threshold_and_retry_after() -> None:
-    clock = _FakeClock(datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc))
+    clock = _FakeClock(datetime(2026, 6, 15, 12, 0, tzinfo=UTC))
     cfg = CircuitBreakerConfig(transient_failure_threshold=2, base_cooldown_sec=30.0)
     profile = _profile()
     with SQLiteQuotaLedger(":memory:") as ledger:
@@ -104,7 +104,7 @@ def test_transient_rate_limit_threshold_and_retry_after() -> None:
 
 
 def test_provider_5xx_exponential_backoff_half_open_and_recovery() -> None:
-    clock = _FakeClock(datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc))
+    clock = _FakeClock(datetime(2026, 6, 15, 12, 0, tzinfo=UTC))
     cfg = CircuitBreakerConfig(failure_threshold=2, base_cooldown_sec=10.0, max_cooldown_sec=60.0)
     profile = _profile()
 
@@ -135,7 +135,7 @@ def test_provider_5xx_exponential_backoff_half_open_and_recovery() -> None:
 
 
 def test_invalid_request_does_not_increment_failures_or_open_breaker() -> None:
-    clock = _FakeClock(datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc))
+    clock = _FakeClock(datetime(2026, 6, 15, 12, 0, tzinfo=UTC))
     profile = _profile()
     with SQLiteQuotaLedger(":memory:") as ledger:
         cb = CircuitBreaker(ledger, clock=clock)

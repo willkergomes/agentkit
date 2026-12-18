@@ -7,7 +7,7 @@ import json
 import urllib.error
 import urllib.request
 from email.message import Message
-from typing import Any
+from typing import Any, Self
 
 import pytest
 
@@ -31,7 +31,7 @@ class _FakeHTTPResponse:
     def read(self) -> bytes:
         return self._payload
 
-    def __enter__(self) -> _FakeHTTPResponse:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

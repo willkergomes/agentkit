@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 import threading
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
-from typing import Callable, Sequence
+from datetime import UTC, datetime
 
 from .circuit_breaker import CircuitBreaker
 from .estimator import DefaultTokenEstimator
@@ -69,7 +69,7 @@ class BudgetRouter:
         self.ledger = ledger
         self.estimator = estimator or DefaultTokenEstimator()
         self.config = config or RouterConfig()
-        self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._clock = clock or (lambda: datetime.now(UTC))
         self.circuit_breaker = circuit_breaker or CircuitBreaker(ledger, clock=self._clock)
 
     @property
@@ -78,7 +78,7 @@ class BudgetRouter:
 
     def _now(self) -> datetime:
         dt = self._clock()
-        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
 
     def _header_mode(self) -> HeaderMode:
         return getattr(self.ledger, "header_mode", "conservative")
@@ -376,9 +376,7 @@ class BudgetRouter:
                     if (
                         self.config.rate_limit_policy == "same_tier_fallback_then_wait"
                         and first_tier_wait is None
-                    ):
-                        first_tier_wait = cand
-                    elif (
+                    ) or (
                         self.config.rate_limit_policy == "same_tier_fallback_then_wait"
                         and first_tier_wait is not None
                         and profile.tier == first_tier_wait.profile.tier

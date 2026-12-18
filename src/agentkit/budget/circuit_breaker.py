@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Callable
+from datetime import UTC, datetime, timedelta
 
 from .ledger import next_daily_reset_utc
 from .models import (
@@ -42,11 +42,11 @@ class CircuitBreaker:
     ) -> None:
         self.ledger = ledger
         self.config = config or CircuitBreakerConfig()
-        self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._clock = clock or (lambda: datetime.now(UTC))
 
     def _now(self) -> datetime:
         dt = self._clock()
-        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
 
     def get_status(self, profile_id: str) -> BreakerStatus:
         """Return effective breaker status, auto-advancing expired OPEN -> HALF_OPEN."""

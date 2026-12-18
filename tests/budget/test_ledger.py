@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from agentkit.budget import (
@@ -67,7 +67,7 @@ def test_wal_mode_and_persistence_across_reopen(tmp_path: Path) -> None:
     db_file = tmp_path / "quota.sqlite"
     profile = _profile()
     spec = CallSpec(task_type="qa", prompt_text="hello")
-    now = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
 
     with SQLiteQuotaLedger(db_file) as ledger:
         mode_row = ledger._conn.execute("PRAGMA journal_mode;").fetchone()
@@ -97,7 +97,7 @@ def test_wal_mode_and_persistence_across_reopen(tmp_path: Path) -> None:
 
 
 def test_sliding_minute_daily_rolling_and_monthly_windows() -> None:
-    now = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
     cal_profile = _profile(window_mode="calendar_day")
     rolling_profile = _profile(window_mode="rolling_24h")
     spec = CallSpec(task_type="qa", prompt_text="hi")
@@ -166,28 +166,28 @@ def test_sliding_minute_daily_rolling_and_monthly_windows() -> None:
 
 def test_us_pacific_dst_fallback_boundaries() -> None:
     # Verify fallback tzinfo directly (independent of whether tzdata is installed).
-    winter = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc).astimezone(_US_PACIFIC_FALLBACK)
-    summer = datetime(2026, 7, 15, 12, 0, tzinfo=timezone.utc).astimezone(_US_PACIFIC_FALLBACK)
+    winter = datetime(2026, 1, 15, 12, 0, tzinfo=UTC).astimezone(_US_PACIFIC_FALLBACK)
+    summer = datetime(2026, 7, 15, 12, 0, tzinfo=UTC).astimezone(_US_PACIFIC_FALLBACK)
     assert winter.utcoffset() == timedelta(hours=-8)
     assert winter.tzname() == "PST"
     assert summer.utcoffset() == timedelta(hours=-7)
     assert summer.tzname() == "PDT"
 
     # 2026 DST starts March 8 10:00 UTC (02:00 PST -> 03:00 PDT).
-    before_spring = datetime(2026, 3, 8, 9, 59, tzinfo=timezone.utc).astimezone(
+    before_spring = datetime(2026, 3, 8, 9, 59, tzinfo=UTC).astimezone(
         _US_PACIFIC_FALLBACK
     )
-    after_spring = datetime(2026, 3, 8, 10, 0, tzinfo=timezone.utc).astimezone(
+    after_spring = datetime(2026, 3, 8, 10, 0, tzinfo=UTC).astimezone(
         _US_PACIFIC_FALLBACK
     )
     assert before_spring.utcoffset() == timedelta(hours=-8)
     assert after_spring.utcoffset() == timedelta(hours=-7)
 
     # 2026 DST ends Nov 1 09:00 UTC (02:00 PDT -> 01:00 PST).
-    before_fall = datetime(2026, 11, 1, 8, 59, tzinfo=timezone.utc).astimezone(
+    before_fall = datetime(2026, 11, 1, 8, 59, tzinfo=UTC).astimezone(
         _US_PACIFIC_FALLBACK
     )
-    after_fall = datetime(2026, 11, 1, 9, 0, tzinfo=timezone.utc).astimezone(
+    after_fall = datetime(2026, 11, 1, 9, 0, tzinfo=UTC).astimezone(
         _US_PACIFIC_FALLBACK
     )
     assert before_fall.utcoffset() == timedelta(hours=-7)
@@ -196,17 +196,17 @@ def test_us_pacific_dst_fallback_boundaries() -> None:
     # Midnight LA reset check via resolve_timezone.
     assert resolve_timezone("America/Los_Angeles") is not None
     profile_la = _profile(tz="America/Los_Angeles", window_mode="calendar_day")
-    summer_utc = datetime(2026, 7, 15, 6, 30, tzinfo=timezone.utc)  # July 14 23:30 PDT
+    summer_utc = datetime(2026, 7, 15, 6, 30, tzinfo=UTC)  # July 14 23:30 PDT
     assert daily_window_start_utc(profile_la, summer_utc) == datetime(
-        2026, 7, 14, 7, 0, tzinfo=timezone.utc
+        2026, 7, 14, 7, 0, tzinfo=UTC
     )
     assert next_daily_reset_utc(profile_la, summer_utc) == datetime(
-        2026, 7, 15, 7, 0, tzinfo=timezone.utc
+        2026, 7, 15, 7, 0, tzinfo=UTC
     )
 
 
 def test_reservations_lifecycle_and_ttl_expiry() -> None:
-    now = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
     profile = _profile()
 
     with SQLiteQuotaLedger(":memory:") as ledger:
@@ -233,7 +233,7 @@ def test_ewma_converges_to_actual_over_raw_and_ignores_zero_actual() -> None:
     profile = _profile()
     estimator = DefaultTokenEstimator(use_tiktoken=False, min_calibration_samples=3)
     spec = CallSpec(task_type="extract", prompt_text="X" * 400)  # raw = 100 tokens
-    now = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
 
     with SQLiteQuotaLedger(":memory:", ewma_alpha=0.25) as ledger:
         for i in range(20):
@@ -280,7 +280,7 @@ def test_ewma_converges_to_actual_over_raw_and_ignores_zero_actual() -> None:
 
 
 def test_header_modes_conservative_authoritative_ignore() -> None:
-    now = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
     profile = _profile(rpm=10, rpd=100, safety_margin=1.0)
     spec = CallSpec(task_type="qa", prompt_text="hello")
     headers = RateLimitSnapshot(
@@ -321,7 +321,7 @@ def test_header_modes_conservative_authoritative_ignore() -> None:
 
 
 def test_prune_removes_old_events_and_expired_snapshots() -> None:
-    now = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
     profile = _profile()
     spec = CallSpec(task_type="qa", prompt_text="hello")
 

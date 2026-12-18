@@ -6,9 +6,10 @@ import json
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from typing import Any, Callable, Mapping
+from typing import Any
 
 from ..models import (
     AccountProfile,
@@ -45,10 +46,10 @@ def _parse_retry_after(value: str | None, now: datetime | None = None) -> float 
     try:
         target = parsedate_to_datetime(cleaned)
         if target.tzinfo is None:
-            target = target.replace(tzinfo=timezone.utc)
-        ref = now or datetime.now(timezone.utc)
-        return max(0.0, (target.astimezone(timezone.utc) - ref.astimezone(timezone.utc)).total_seconds())
-    except Exception:
+            target = target.replace(tzinfo=UTC)
+        ref = now or datetime.now(UTC)
+        return max(0.0, (target.astimezone(UTC) - ref.astimezone(UTC)).total_seconds())
+    except (TypeError, ValueError):
         return None
 
 
@@ -58,12 +59,12 @@ def _parse_reset_datetime(value: str | None) -> datetime | None:
     cleaned = value.strip()
     try:
         epoch = float(cleaned)
-        return datetime.fromtimestamp(epoch, tz=timezone.utc)
+        return datetime.fromtimestamp(epoch, tz=UTC)
     except ValueError:
         pass
     try:
-        dt = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
-        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+        dt = datetime.fromisoformat(cleaned)
+        return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
     except ValueError:
         return None
 
@@ -119,8 +120,8 @@ def classify_gemini_error(
             provider_code = str(err_obj.get("status") or "") or None
             if err_obj.get("message"):
                 message = str(err_obj["message"])[:500]
-    except Exception:
-        pass
+    except (json.JSONDecodeError, TypeError, ValueError):
+        provider_code = None
 
     haystack = f"{provider_code or ''} {body}".lower()
 

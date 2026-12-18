@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from agentkit.budget import (
     AccountProfile,
@@ -22,44 +22,44 @@ from agentkit.budget import (
 
 
 def _now() -> datetime:
-    return datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
+    return datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
 
 
 def _free(pid: str, priority: int, *, account_id: str = "free-1", **kw: object) -> AccountProfile:
-    base = dict(
-        profile_id=pid,
-        provider="gemini",
-        account_id=account_id,
-        model="gemini-free",
-        tier="free",
-        priority=priority,
-        rpm=1,
-        rpd=10,
-        safety_margin=1.0,
-        supports_vision=True,
-        supports_thinking=True,
-    )
+    base = {
+        "profile_id": pid,
+        "provider": "gemini",
+        "account_id": account_id,
+        "model": "gemini-free",
+        "tier": "free",
+        "priority": priority,
+        "rpm": 1,
+        "rpd": 10,
+        "safety_margin": 1.0,
+        "supports_vision": True,
+        "supports_thinking": True,
+    }
     base.update(kw)
     return AccountProfile(**base)  # type: ignore[arg-type]
 
 
 def _paid(pid: str, priority: int, *, account_id: str = "paid-1", **kw: object) -> AccountProfile:
-    base = dict(
-        profile_id=pid,
-        provider="gemini",
-        account_id=account_id,
-        model="gemini-pro",
-        tier="paid",
-        priority=priority,
-        rpm=10,
-        rpd=1000,
-        safety_margin=1.0,
-        input_cost_per_1m=2.0,
-        output_cost_per_1m=10.0,
-        thinking_cost_per_1m=10.0,
-        supports_vision=True,
-        supports_thinking=True,
-    )
+    base = {
+        "profile_id": pid,
+        "provider": "gemini",
+        "account_id": account_id,
+        "model": "gemini-pro",
+        "tier": "paid",
+        "priority": priority,
+        "rpm": 10,
+        "rpd": 1000,
+        "safety_margin": 1.0,
+        "input_cost_per_1m": 2.0,
+        "output_cost_per_1m": 10.0,
+        "thinking_cost_per_1m": 10.0,
+        "supports_vision": True,
+        "supports_thinking": True,
+    }
     base.update(kw)
     return AccountProfile(**base)  # type: ignore[arg-type]
 

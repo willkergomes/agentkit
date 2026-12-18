@@ -6,8 +6,9 @@ import math
 import sqlite3
 import threading
 import uuid
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
+from typing import Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .models import (
@@ -118,7 +119,11 @@ class _USPacificTZ(tzinfo):
         # US DST rule (since 2007): 2nd Sunday of March 02:00 -> 1st Sunday of November 02:00.
         start = datetime(year, 3, _nth_sunday(year, 3, 2), 2, 0)
         end = datetime(year, 11, _nth_sunday(year, 11, 1), 2, 0)
-        return start <= local_naive < end
+        ambiguous_start = end - timedelta(hours=1)
+        if ambiguous_start <= local_naive < end:
+            # PEP 495: fold=0 is PDT (-7), fold=1 is PST (-8).
+            return dt.fold == 0
+        return start <= local_naive < ambiguous_start
 
     def utcoffset(self, dt: datetime | None) -> timedelta:
         if dt is None:
@@ -136,12 +141,15 @@ class _USPacificTZ(tzinfo):
     def fromutc(self, dt: datetime) -> datetime:
         year = dt.year
         # DST starts 2nd Sunday of March 10:00 UTC (02:00 PST).
-        dst_start_utc = datetime(year, 3, _nth_sunday(year, 3, 2), 10, 0, tzinfo=timezone.utc)
+        dst_start_utc = datetime(year, 3, _nth_sunday(year, 3, 2), 10, 0, tzinfo=UTC)
         # DST ends 1st Sunday of November 09:00 UTC (02:00 PDT).
-        dst_end_utc = datetime(year, 11, _nth_sunday(year, 11, 1), 9, 0, tzinfo=timezone.utc)
-        aware = dt.replace(tzinfo=timezone.utc)
-        offset = timedelta(hours=-7 if (dst_start_utc <= aware < dst_end_utc) else -8)
-        return (aware + offset).replace(tzinfo=self)
+        dst_end_utc = datetime(year, 11, _nth_sunday(year, 11, 1), 9, 0, tzinfo=UTC)
+        aware = dt.replace(tzinfo=UTC)
+        if dst_start_utc <= aware < dst_end_utc:
+            return (aware + timedelta(hours=-7)).replace(tzinfo=self, fold=0)
+        # Mark fold=1 for the repeated 01:00-02:00 local hour right after DST ends.
+        fold = 1 if dst_end_utc <= aware < dst_end_utc + timedelta(hours=1) else 0
+        return (aware + timedelta(hours=-8)).replace(tzinfo=self, fold=fold)
 
 
 _US_PACIFIC_FALLBACK = _USPacificTZ()
@@ -151,7 +159,7 @@ def resolve_timezone(tz_name: str) -> tzinfo:
     """Resolve an IANA timezone name with a Windows-safe US/Pacific stdlib fallback."""
     normalized = (tz_name or "UTC").strip()
     if normalized.upper() in ("UTC", "Z", "ETC/UTC"):
-        return timezone.utc
+        return UTC
     try:
         return ZoneInfo(normalized)
     except ZoneInfoNotFoundError as exc:
@@ -165,25 +173,25 @@ def resolve_timezone(tz_name: str) -> tzinfo:
 
 def daily_window_start_utc(profile: AccountProfile, now_utc: datetime) -> datetime:
     """Return the UTC start of the profile's active daily quota window."""
-    now = now_utc.astimezone(timezone.utc)
+    now = now_utc.astimezone(UTC)
     if profile.daily_window_mode == "rolling_24h":
         return now - timedelta(hours=24)
     tz = resolve_timezone(profile.quota_reset_tz)
     local_now = now.astimezone(tz)
     local_start = datetime(local_now.year, local_now.month, local_now.day, 0, 0, 0, tzinfo=tz)
-    return local_start.astimezone(timezone.utc)
+    return local_start.astimezone(UTC)
 
 
 def next_daily_reset_utc(profile: AccountProfile, now_utc: datetime) -> datetime:
     """Return the next UTC timestamp when the profile's daily quota resets."""
-    now = now_utc.astimezone(timezone.utc)
+    now = now_utc.astimezone(UTC)
     if profile.daily_window_mode == "rolling_24h":
         return now + timedelta(hours=24)
     tz = resolve_timezone(profile.quota_reset_tz)
     local_now = now.astimezone(tz)
     next_date = local_now.date() + timedelta(days=1)
     local_next = datetime(next_date.year, next_date.month, next_date.day, 0, 0, 0, tzinfo=tz)
-    return local_next.astimezone(timezone.utc)
+    return local_next.astimezone(UTC)
 
 
 def month_window_start_utc(profile: AccountProfile, now_utc: datetime) -> datetime:
@@ -191,7 +199,7 @@ def month_window_start_utc(profile: AccountProfile, now_utc: datetime) -> dateti
     tz = resolve_timezone(profile.quota_reset_tz)
     local_now = now_utc.astimezone(tz)
     local_start = datetime(local_now.year, local_now.month, 1, 0, 0, 0, tzinfo=tz)
-    return local_start.astimezone(timezone.utc)
+    return local_start.astimezone(UTC)
 
 
 def _percentile(values: list[int], q: float) -> int:
@@ -207,7 +215,7 @@ def _percentile(values: list[int], q: float) -> int:
     if lo == hi:
         return s[lo]
     frac = pos - lo
-    return int(round(s[lo] + (s[hi] - s[lo]) * frac))
+    return round(s[lo] + (s[hi] - s[lo]) * frac)
 
 
 class SQLiteQuotaLedger:
@@ -255,7 +263,7 @@ class SQLiteQuotaLedger:
         with self._lock:
             self._conn.close()
 
-    def __enter__(self) -> SQLiteQuotaLedger:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -264,10 +272,10 @@ class SQLiteQuotaLedger:
     @staticmethod
     def _to_epoch(dt: datetime | None) -> float:
         if dt is None:
-            return datetime.now(timezone.utc).timestamp()
+            return datetime.now(UTC).timestamp()
         if dt.tzinfo is None:
-            return dt.replace(tzinfo=timezone.utc).timestamp()
-        return dt.astimezone(timezone.utc).timestamp()
+            return dt.replace(tzinfo=UTC).timestamp()
+        return dt.astimezone(UTC).timestamp()
 
     def _begin_immediate(self) -> None:
         self._conn.execute("BEGIN IMMEDIATE;")
@@ -281,7 +289,7 @@ class SQLiteQuotaLedger:
         *,
         now_utc: datetime | None = None,
     ) -> UsageSnapshot:
-        now = now_utc.astimezone(timezone.utc) if now_utc else datetime.now(timezone.utc)
+        now = now_utc.astimezone(UTC) if now_utc else datetime.now(UTC)
         now_epoch = now.timestamp()
         minute_start = now_epoch - 60.0
         day_start = daily_window_start_utc(profile, now).timestamp()
@@ -694,7 +702,7 @@ class SQLiteQuotaLedger:
         if row is None:
             return None
         opened_until = (
-            datetime.fromtimestamp(float(row["opened_until_epoch"]), tz=timezone.utc)
+            datetime.fromtimestamp(float(row["opened_until_epoch"]), tz=UTC)
             if row["opened_until_epoch"] is not None
             else None
         )
