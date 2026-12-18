@@ -100,3 +100,48 @@ raw_text ──▶ extract_json() ──▶ Normalizer (0 tokens) ──▶ Payl
 
 - `PydanticVerifier` lazily imports `pydantic` v2 inside `verify()` and raises a clear `ImportError` instructing users to install `agentkit[pydantic]` when absent.
 
+## `agentkit.batch` Boundaries (Wave 2B)
+
+`agentkit.batch` has zero imports from sibling subpackages (`budget`, `structured`, `media`, `evals`) and zero mandatory third-party dependencies.
+
+### Execution & Durability Flow
+
+```text
+items ─▶ deduplicate ─▶ load_completed(run_fingerprint.digest)
+                             │
+                ┌────────────┴────────────┐
+                ▼                         ▼
+         resumed items             pending items
+                               (grouped by cache_key,
+                                1 isolated call/item)
+                                          │
+                                          ▼
+                              ThreadPoolExecutor workers
+                              each with FlightRecorder
+                                    │             │
+                              success             error
+                                    ▼             ▼
+                        FileTraceStore     FileTraceStore
+                        (tmp+os.replace)   (error event)
+                        SQLiteCheckpointStore
+                        (WAL + BEGIN IMMEDIATE)
+```
+
+### SQLite Checkpoint Schema (`batch/checkpoint.py`)
+
+```sql
+CREATE TABLE IF NOT EXISTS checkpoints (
+    run_fingerprint TEXT NOT NULL,
+    item_id         TEXT NOT NULL,
+    result_json     TEXT NOT NULL,
+    updated_epoch   REAL NOT NULL,
+    PRIMARY KEY (run_fingerprint, item_id)
+);
+```
+
+### Key Protocols (`batch/protocols.py`)
+
+- `TraceRecorder`: per-item event recording (`llm_call`, `tool_call`, `repair`, `error`, `custom`).
+- `CheckpointStore`: fingerprint-scoped durable checkpointing (`load_completed`, `save_item`, `get_stored_fingerprints`, `clear`).
+- `TraceStore`: durable item trace storage (`record_trace`, `load_trace`, `iter_traces`).
+- `ItemProcessor[T]`: `process(item: BatchItem[T], recorder: TraceRecorder) -> Mapping[str, Any]`.
