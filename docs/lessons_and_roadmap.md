@@ -45,7 +45,7 @@ Base de referência: `C:\Users\Will\antigravity\hackerrank-orchestrate-december2
 ## 4. Status das Ondas
 
 - [x] **Onda 1 — `agentkit.budget`** (modelos, protocolos, estimador, ledger SQLite WAL + calibração EWMA/p50/p90, circuit breaker, router, adaptador Gemini REST stdlib, 34 testes offline `pytest`, `mypy --strict` e `ruff` limpos)
-- [ ] **Onda 2A — `agentkit.structured`** (stub criado; `PipeTableSerializer` e `Normalize -> Verify -> Repair` pendentes)
+- [x] **Onda 2A — `agentkit.structured`** (`extract_json`, `PipeTableSerializer`, normalizadores imutáveis zero-token, `DefaultPayloadMerger` com `protected_keys`, `StructuredPipeline` com reparo *stateless*, `PydanticVerifier` opcional, 22 testes offline `pytest`, `mypy --strict` e `ruff` limpos)
 - [ ] **Onda 2B — `agentkit.batch`** (stub criado; `BatchRunner`, checkpoint com `run_fingerprint` e `FlightRecorder` pendentes)
 - [ ] **Onda 2C — `agentkit.media`** (stub criado; `MediaPreIndexer` SHA-256 com escrita atômica pendente)
 - [ ] **Onda 3 — `agentkit.evals`** (stub criado; `DualLayerEvaluator` e `UsageReport` pendentes)

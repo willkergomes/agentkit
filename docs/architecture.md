@@ -70,3 +70,33 @@ Tables:
 ## Security Note
 
 API keys are never placed in URL query strings. `GeminiRESTProvider` sends credentials exclusively via the `x-goog-api-key` HTTP header.
+
+## `agentkit.structured` Boundaries (Wave 2A)
+
+`agentkit.structured` has zero imports from sibling subpackages (`budget`, `batch`, `media`, `evals`) and zero mandatory third-party dependencies.
+
+### Pipeline Flow
+
+```text
+raw_text ──▶ extract_json() ──▶ Normalizer (0 tokens) ──▶ PayloadMerger (0 tokens) ──▶ Verifier (0 tokens)
+                 │                                                                           │
+                 └────────────────── fail ──────────────────┬────────────────────────────────┘
+                                                            ▼
+                                              Stateless RepairClient
+                                       (current JSON/excerpt + bullet errors,
+                                        thinking_level="LOW", no history)
+                                                            │
+                                                            └──▶ re-run Extract -> Normalize -> Merge -> Verify
+```
+
+### Key Protocols (`structured/protocols.py`)
+
+- `Normalizer`: `normalize(payload: dict[str, Any]) -> dict[str, Any]` (immutable copy).
+- `PayloadMerger`: `merge(base, delta, protected_keys=...) -> dict[str, Any]` (authoritative deterministic keys cannot be overwritten by LLM delta).
+- `Verifier`: `verify(payload: Mapping[str, Any]) -> VerificationResult`.
+- `RepairClient`: `repair(prompt: str, *, thinking_level: str = "LOW") -> RepairResponse` (optional adapter into `agentkit.budget` lives in caller code).
+
+### Optional Extras
+
+- `PydanticVerifier` lazily imports `pydantic` v2 inside `verify()` and raises a clear `ImportError` instructing users to install `agentkit[pydantic]` when absent.
+
