@@ -145,3 +145,21 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 - `CheckpointStore`: fingerprint-scoped durable checkpointing (`load_completed`, `save_item`, `get_stored_fingerprints`, `clear`).
 - `TraceStore`: durable item trace storage (`record_trace`, `load_trace`, `iter_traces`).
 - `ItemProcessor[T]`: `process(item: BatchItem[T], recorder: TraceRecorder) -> Mapping[str, Any]`.
+
+## `agentkit.media` Boundaries (Wave 2C)
+
+`agentkit.media` has zero imports from sibling subpackages (`budget`, `structured`, `batch`, `evals`) and zero mandatory third-party dependencies.
+
+### Key Protocols (`media/protocols.py`)
+
+- `MediaAnalyzer`: `analyze(asset: MediaAsset) -> Mapping[str, Any]`.
+- `MediaCacheStore`: `get(rel_path, sha256, *, analyzer_fingerprint)`, `put(entry)`, `list_entries()`, `prune_missing(valid_rel_paths)`.
+
+### Cache Backends (`media/cache.py`)
+
+- `SQLiteMediaCacheStore`: SQLite WAL with `PRIMARY KEY (rel_path, sha256, analyzer_fingerprint)`, `RLock` + `BEGIN IMMEDIATE`, and `O(1)` per-asset upsert.
+- `AtomicJsonMediaCacheStore`: single JSON file persisted via `<stem>.<uuid>.tmp` + `flush()` + `os.fsync()` + `os.replace()`.
+- Changing file bytes (`sha256`) or analyzer model/prompt (`analyzer_fingerprint`) automatically invalidates cache entries.
+
+
+

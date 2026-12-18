@@ -1,6 +1,29 @@
-"""agentkit.media (Wave 2 stub): SHA-256 content-addressed MediaPreIndexer.
+"""agentkit.media: SHA-256 MediaPreIndexer and content-addressed cache stores."""
 
-See docs/roadmap.md for planned API contracts.
-"""
+from .cache import AtomicJsonMediaCacheStore, SQLiteMediaCacheStore
+from .indexer import MediaPreIndexer, compute_file_sha256, discover_media_assets
+from .models import (
+    DEFAULT_MEDIA_EXTENSIONS,
+    MediaAsset,
+    MediaCacheEntry,
+    MediaIndexConfig,
+    MediaIndexResult,
+    MediaKind,
+)
+from .protocols import MediaAnalyzer, MediaCacheStore
 
-__all__: list[str] = []
+__all__ = [
+    "DEFAULT_MEDIA_EXTENSIONS",
+    "AtomicJsonMediaCacheStore",
+    "MediaAnalyzer",
+    "MediaAsset",
+    "MediaCacheEntry",
+    "MediaCacheStore",
+    "MediaIndexConfig",
+    "MediaIndexResult",
+    "MediaKind",
+    "MediaPreIndexer",
+    "SQLiteMediaCacheStore",
+    "compute_file_sha256",
+    "discover_media_assets",
+]

@@ -47,5 +47,5 @@ Base de referência: `C:\Users\Will\antigravity\hackerrank-orchestrate-december2
 - [x] **Onda 1 — `agentkit.budget`** (modelos, protocolos, estimador, ledger SQLite WAL + calibração EWMA/p50/p90, circuit breaker, router, adaptador Gemini REST stdlib, 34 testes offline `pytest`, `mypy --strict` e `ruff` limpos)
 - [x] **Onda 2A — `agentkit.structured`** (`extract_json`, `PipeTableSerializer`, normalizadores imutáveis zero-token, `DefaultPayloadMerger` com `protected_keys`, `StructuredPipeline` com reparo *stateless*, `PydanticVerifier` opcional, 22 testes offline `pytest`, `mypy --strict` e `ruff` limpos)
 - [x] **Onda 2B — `agentkit.batch`** (`RunFingerprint`, `BatchRunner` com agrupamento por `cache_key` e ordem preservada, `SQLiteCheckpointStore` WAL ACID, `FlightRecorder`, `FileTraceStore` atômico `tmp + os.replace`, 11 testes offline `pytest`, `mypy --strict` e `ruff` limpos)
-- [ ] **Onda 2C — `agentkit.media`** (stub criado; `MediaPreIndexer` SHA-256 com escrita atômica pendente)
+- [x] **Onda 2C — `agentkit.media`** (`compute_file_sha256` em streaming, `discover_media_assets`, `MediaPreIndexer`, `SQLiteMediaCacheStore` WAL e `AtomicJsonMediaCacheStore` atômico `tmp + os.replace`, 7 testes offline `pytest`, `mypy --strict` e `ruff` limpos)
 - [ ] **Onda 3 — `agentkit.evals`** (stub criado; `DualLayerEvaluator` e `UsageReport` pendentes)
