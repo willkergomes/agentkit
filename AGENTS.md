@@ -17,3 +17,7 @@ See `.agents/` (`ORCHESTRATOR_ARCHITECT.md`, `EXECUTOR.md`) for multi-agent work
 
 ## Git Hygiene
 - Create **1 atomic Conventional Commit per wave** and verify a clean `git status` before starting the next wave.
+
+## Documentation Tiering (Token Economy)
+- **Hot** (load first): `AGENTS.md`, `docs/lessons_and_roadmap.md` (constraints + live wave SSoT).
+- **Warm** (load on demand): `docs/architecture.md`, `docs/roadmap.md` (deep contracts + ADRs/backlog).

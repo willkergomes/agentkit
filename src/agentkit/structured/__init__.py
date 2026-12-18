@@ -1,6 +1,6 @@
 """agentkit.structured: PipeTableSerializer and Extract -> Normalize -> Merge -> Verify -> Repair."""
 
-from .extractor import extract_json
+from .extractor import extract_json, strip_thinking_blocks
 from .models import (
     ExtractionError,
     PipelineResult,
@@ -50,4 +50,5 @@ __all__ = [
     "drop_unknown_keys",
     "extract_json",
     "strip_strings",
+    "strip_thinking_blocks",
 ]

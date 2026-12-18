@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install package with dev extras
+        run: python -m pip install -e ".[dev]"
+
+      - name: Lint (ruff)
+        run: ruff check src/agentkit tests tools examples
+
+      - name: Type check (mypy --strict)
+        run: mypy src/agentkit tools/vendor.py examples/simulate_routing.py
+
+      - name: Test suite with coverage
+        run: pytest --cov=agentkit --cov-report=term-missing --cov-fail-under=85
+
+      - name: Verify non-editable wheel install (zero runtime deps)
+        run: |
+          python -m pip install --no-deps --target /tmp/agentkit_wheel_check .
+          PYTHONPATH=/tmp/agentkit_wheel_check python -c "import agentkit, agentkit.budget, agentkit.structured, agentkit.batch, agentkit.media, agentkit.evals; print('WHEEL_OK', agentkit.__version__)"
+
+      - name: Zero-token E2E simulation smoke check
+        run: python examples/simulate_routing.py

@@ -44,3 +44,32 @@ def test_invalid_text_raises_extraction_error_with_excerpt() -> None:
 def test_empty_text_raises_extraction_error() -> None:
     with pytest.raises(ExtractionError, match="Empty"):
         extract_json("   \n  ")
+
+
+def test_strip_thinking_blocks_prefers_final_json_over_draft() -> None:
+    raw = '<think>draft {"wrong": true} let me reconsider</think>\n{"final": 42}'
+    assert extract_json(raw) == {"final": 42}
+
+
+def test_strip_thinking_blocks_case_insensitive_multiline_and_fenced() -> None:
+    raw = (
+        "<THINK>\n"
+        'step 1: {"draft": 1}\n'
+        "</THINK>\n"
+        "Here is the answer:\n"
+        "```json\n"
+        '{"ok": true, "value": 7}\n'
+        "```"
+    )
+    assert extract_json(raw) == {"ok": True, "value": 7}
+
+
+def test_unclosed_think_block_raises_extraction_error() -> None:
+    raw = '<think>still reasoning {"truncated": 1}'
+    with pytest.raises(ExtractionError):
+        extract_json(raw)
+
+
+def test_strip_thinking_false_preserves_legacy_behavior() -> None:
+    raw = '<think>{"draft": 99}</think> {"final": 42}'
+    assert extract_json(raw, strip_thinking=False) == {"draft": 99}

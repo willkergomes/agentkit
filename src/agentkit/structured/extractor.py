@@ -1,4 +1,4 @@
-"""Robust JSON extractor handling BOM, markdown fences, and surrounding prose."""
+"""Robust JSON extractor handling BOM, <think> blocks, markdown fences, and surrounding prose."""
 
 from __future__ import annotations
 
@@ -12,6 +12,14 @@ _FENCE_RE = re.compile(
     r"```(?:json|JSON)?\s*\r?\n(.*?)\r?\n?```",
     re.DOTALL,
 )
+_CLOSED_THINK_RE = re.compile(r"<think\b[^>]*>.*?</think>", re.DOTALL | re.IGNORECASE)
+_UNCLOSED_THINK_RE = re.compile(r"<think\b[^>]*>.*$", re.DOTALL | re.IGNORECASE)
+
+
+def strip_thinking_blocks(text: str) -> str:
+    """Remove closed <think>...</think> blocks and any trailing unclosed <think> block."""
+    cleaned = _CLOSED_THINK_RE.sub("", text)
+    return _UNCLOSED_THINK_RE.sub("", cleaned)
 
 
 def _strip_bom_and_ws(raw_text: str) -> str:
@@ -53,11 +61,16 @@ def _scan_raw_decode(text: str, *, expect_object: bool) -> Any:
     )
 
 
-def extract_json(raw_text: str, *, expect_object: bool = True) -> Any:
+def extract_json(
+    raw_text: str,
+    *,
+    expect_object: bool = True,
+    strip_thinking: bool = True,
+) -> Any:
     """Extract and decode JSON from raw LLM text.
 
-    Handles UTF-8 BOM, fenced markdown code blocks, surrounding prose, and
-    braces nested inside JSON string values.
+    Handles UTF-8 BOM, <think> reasoning blocks, fenced markdown code blocks,
+    surrounding prose, and braces nested inside JSON string values.
     """
     if not isinstance(raw_text, str):
         raise ExtractionError(
@@ -66,8 +79,10 @@ def extract_json(raw_text: str, *, expect_object: bool = True) -> Any:
         )
 
     cleaned = _strip_bom_and_ws(raw_text)
+    if strip_thinking:
+        cleaned = strip_thinking_blocks(cleaned).strip()
     if not cleaned:
-        raise ExtractionError(reason="Empty model response", raw_excerpt="")
+        raise ExtractionError(reason="Empty model response", raw_excerpt=raw_text[:500])
 
     candidate = _unwrap_fence(cleaned)
 
@@ -75,8 +90,7 @@ def extract_json(raw_text: str, *, expect_object: bool = True) -> Any:
     try:
         parsed = json.loads(candidate)
     except json.JSONDecodeError:
-        parsed = _scan_raw_decode(candidate, expect_object=expect_object)
-        return parsed
+        return _scan_raw_decode(candidate, expect_object=expect_object)
 
     if expect_object and not isinstance(parsed, dict):
         raise ExtractionError(

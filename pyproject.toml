@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentkit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Zero-framework, stdlib-first AI-agent infrastructure toolkit."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -17,6 +17,7 @@ pydantic = ["pydantic>=2.7"]
 tzdata = ["tzdata>=2024.1"]
 dev = [
     "pytest>=8.0",
+    "pytest-cov>=5.0",
     "ruff>=0.5",
     "mypy>=1.10",
 ]

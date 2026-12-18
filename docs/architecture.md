@@ -196,6 +196,12 @@ trace JSON dir / SQLite call_events (read-only) ──▶ UsageReportBuilder
 - **`agentkit.evals`**: `UsageReportBuilder` sliding 60-second `peak_rpm_60s` / `peak_tpm_60s`, `projected_rpd_24h`, and `exclude_mock_models`.
 - **`agentkit.media`**: pure-stdlib `prune_directory_lru()` with suffix filtering and filename/stem protection.
 
+## `v0.3.0` Adapters, Safety & CI Parity (Wave 5)
+
+- **`agentkit.budget.providers.OpenAICompatibleRESTProvider`**: stdlib `/chat/completions` adapter supporting OpenAI and local servers (`llama-server`, Ollama, LM Studio, vLLM) with `Authorization: Bearer` header-only auth (omitted when `api_key` is `None`/empty), `cached_tokens` / `reasoning_tokens` subtraction, and `classify_openai_error()`.
+- **`agentkit.structured.strip_thinking_blocks()`**: strips closed `<think>...</think>` blocks and trailing unclosed `<think>` reasoning before JSON extraction (enabled by default in `extract_json(..., strip_thinking=True)`).
+
+
 
 
 
