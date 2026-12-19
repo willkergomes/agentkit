@@ -4,6 +4,8 @@ Lightweight, zero-framework, stdlib-first Python 3.11+ toolkit for production AI
 
 Core modules have **zero mandatory third-party runtime dependencies** (Python 3.11+ stdlib + `sqlite3` in WAL mode). Optional integrations (`tiktoken`, `pydantic`, `tzdata`) live strictly in `pyproject.toml` extras.
 
+> **Positioning**: `agentkit` is an embedded, stdlib-first defensive infrastructure and FinOps toolkit (not an agent framework) designed to run standalone in-process or hybrid with Cloudflare AI Gateway / OpenRouter (`base_url` swap). Planned public PyPI distribution brand: **`wenna-agentkit`** — see [docs/market_positioning_and_strategy.md](docs/market_positioning_and_strategy.md).
+
 ## Module Matrix
 
 | Subpackage | Status | Responsibility |
@@ -30,6 +32,7 @@ flowchart LR
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) — Module boundaries, PEP 544 protocols, SQLite WAL schemas, and configurable trade-offs.
+- [docs/market_positioning_and_strategy.md](docs/market_positioning_and_strategy.md) — Market comparison, 2-adapter discipline, 3-stage hybrid API map, and `wenna-agentkit` branding.
 - [docs/lessons_and_roadmap.md](docs/lessons_and_roadmap.md) — Empirical lessons, comparative references, and wave status checklist.
 - [docs/roadmap.md](docs/roadmap.md) — Evolution roadmap, candidate tweaks, and decision log for future iterations.
 

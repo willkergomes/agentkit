@@ -20,4 +20,4 @@ See `.agents/` (`ORCHESTRATOR_ARCHITECT.md`, `EXECUTOR.md`) for multi-agent work
 
 ## Documentation Tiering (Token Economy)
 - **Hot** (load first): `AGENTS.md`, `docs/lessons_and_roadmap.md` (constraints + live wave SSoT).
-- **Warm** (load on demand): `docs/architecture.md`, `docs/roadmap.md` (deep contracts + ADRs/backlog).
+- **Warm** (load on demand): `docs/architecture.md`, `docs/roadmap.md`, `docs/market_positioning_and_strategy.md` (deep contracts + ADRs/backlog + positioning).
