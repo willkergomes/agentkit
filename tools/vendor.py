@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-AVAILABLE_MODULES: tuple[str, ...] = ("budget", "structured", "batch", "media", "evals")
+AVAILABLE_MODULES: tuple[str, ...] = ("budget", "structured", "batch", "media", "evals", "safety")
 _IGNORED_DIR_NAMES = frozenset({"__pycache__"})
 _IGNORED_SUFFIXES = frozenset({".pyc", ".pyo"})
 _VERSION_RE = re.compile(r'__version__\s*=\s*"([^"]+)"')

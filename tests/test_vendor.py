@@ -125,3 +125,25 @@ def test_simulate_routing_example_smoke() -> None:
     assert "Usage Report" in proc.stdout
     assert "input_ratio_ewma" in proc.stdout
     assert "paid-B-flash" in proc.stdout
+
+
+def test_vendor_single_module_safety_standalone(tmp_path: Path) -> None:
+    dest = tmp_path / "out_safety"
+    manifest = vendor_modules(dest, ["safety"])
+    assert manifest["modules"] == ["safety"]
+
+    res = _run_isolated_python(
+        (
+            f"import sys; sys.path.insert(0, {str(dest)!r}); "
+            "from agentkit.safety import InputGuard; "
+            "assert InputGuard().inspect('hello').allowed is True\n"
+            "try:\n"
+            "    import agentkit.budget\n"
+            "    raise AssertionError('budget should not exist')\n"
+            "except ModuleNotFoundError:\n"
+            "    print('SAFETY_ISOLATED_OK')\n"
+        ),
+        pythonpath=dest,
+    )
+    assert res.returncode == 0, res.stderr
+    assert "SAFETY_ISOLATED_OK" in res.stdout

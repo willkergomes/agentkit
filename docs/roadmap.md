@@ -22,6 +22,18 @@ This document tracks forward-looking `v0.2+` backlog tweaks and architecture dec
 | 9 | **Token calibration drift alerts** | Flags when `input_ratio_ewma` shifts beyond threshold (e.g. after tokenizer/model update) | Minor callback/hook API surface on `BudgetRouter` | Wave 2+ |
 | 10 | **Persistent wait queue / pacer** | Smooths bursts without callers writing sleep loops | Slightly higher orchestration complexity | Wave 3 |
 
+## Candidate Evolutions — `agentkit.safety` (`v0.5.0+`)
+
+| # | Evolution | Benefit | Trade-Off / Cost | Target |
+| --- | --- | --- | --- | --- |
+| 1 | **`OutputGuard`** | Post-LLM PII, secret, and policy check before returning responses to end users | Small extra latency per reply | v0.5.0 |
+| 2 | **Unicode / homoglyph NFKC normalization** | Neutralizes zero-width chars and look-alike spoofing before regex detectors | Must preserve legitimate multilingual characters | v0.5.0 |
+| 3 | **Canary Token leakage detection** | Detects system-prompt extraction immediately via unique sentinel tokens | Requires caller to inject sentinel per session | v0.5.0 |
+| 4 | **Indirect Prompt Injection sanitizer** | Isolates untrusted retrieved documents/tool outputs from privileged instructions | Slight prompt token overhead for XML delimiters | v0.5.x |
+| 5 | **Reversible PII pseudonymization** | Replaces PII with session tokens (`[EMAIL_1]`) for safe round-trip workflows | Requires encrypted/ephemeral mapping store | v0.5.x |
+| 6 | **Tool-Call / Agency Policy Gate** | Enforces allow-lists and argument bounds before LLM tool execution | Caller must declare tool capability schema | v0.6.0 |
+| 7 | **Optional ML classifier adapters** | Higher recall on obfuscated/adversarial injections via opt-in extra | Third-party/API dependency (strictly optional) | v0.6.0+ |
+
 ## Decision Log
 
 - **2026-12-18 — ADR-001 (Stdlib-first core + SQLite WAL)**: Chosen so `agentkit.budget` can be dropped into hackathons, scripts, and services with zero dependency conflicts while surviving Ctrl+C/restarts.

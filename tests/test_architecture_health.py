@@ -11,7 +11,7 @@ import agentkit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC_ROOT = REPO_ROOT / "src" / "agentkit"
-SUBPACKAGES: tuple[str, ...] = ("budget", "structured", "batch", "media", "evals")
+SUBPACKAGES: tuple[str, ...] = ("budget", "structured", "batch", "media", "evals", "safety")
 ALLOWED_OPTIONAL_IMPORTS: frozenset[str] = frozenset({"tiktoken", "pydantic", "tzdata"})
 EXPLICIT_LINE_CAPS: dict[str, int] = {"src/agentkit/budget/ledger.py": 820}
 DEFAULT_LINE_CAP = 500
