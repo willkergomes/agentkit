@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS call_events (
     actual_thinking_tokens INTEGER NOT NULL,
     actual_cost_usd        REAL NOT NULL,
     latency_ms             INTEGER NOT NULL,
-    ts_epoch               REAL NOT NULL
+    ts_epoch               REAL NOT NULL,
+    quota_group_id         TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_call_events_profile_ts
     ON call_events (profile_id, ts_epoch);
@@ -60,7 +61,8 @@ CREATE TABLE IF NOT EXISTS reservations (
     reserved_tokens   INTEGER NOT NULL,
     reserved_cost_usd REAL NOT NULL,
     created_epoch     REAL NOT NULL,
-    expires_epoch     REAL NOT NULL
+    expires_epoch     REAL NOT NULL,
+    quota_group_id    TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_reservations_profile_exp
     ON reservations (profile_id, expires_epoch);
@@ -258,6 +260,25 @@ class SQLiteQuotaLedger:
             self._conn.execute("PRAGMA journal_mode=WAL;")
             self._conn.execute("PRAGMA synchronous=NORMAL;")
             self._conn.executescript(_SCHEMA_SQL)
+            self._ensure_schema_migrations()
+
+    def _ensure_schema_migrations(self) -> None:
+        """Idempotently migrate pre-v0.4.0 DBs lacking quota_group_id columns."""
+        for table in ("call_events", "reservations"):
+            cols = {
+                str(row["name"])
+                for row in self._conn.execute(f"PRAGMA table_info({table});").fetchall()
+            }
+            if "quota_group_id" not in cols:
+                self._conn.execute(f"ALTER TABLE {table} ADD COLUMN quota_group_id TEXT;")
+        self._conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_call_events_group_ts "
+            "ON call_events (quota_group_id, ts_epoch);"
+        )
+        self._conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_reservations_group_exp "
+            "ON reservations (quota_group_id, expires_epoch);"
+        )
 
     def close(self) -> None:
         with self._lock:
@@ -295,52 +316,55 @@ class SQLiteQuotaLedger:
         day_start = daily_window_start_utc(profile, now).timestamp()
         month_start = month_window_start_utc(profile, now).timestamp()
 
+        scope_col = "quota_group_id" if profile.quota_group_id else "profile_id"
+        scope_val = profile.quota_group_id if profile.quota_group_id else profile.profile_id
+
         with self._lock:
             min_row = self._conn.execute(
-                """
+                f"""
                 SELECT
                     COUNT(*) AS reqs,
                     COALESCE(SUM(actual_input_tokens + actual_cached_tokens
                                  + actual_output_tokens + actual_thinking_tokens), 0) AS toks,
                     MIN(ts_epoch) AS oldest_ts
                 FROM call_events
-                WHERE profile_id = ? AND ts_epoch >= ?;
+                WHERE {scope_col} = ? AND ts_epoch >= ?;
                 """,
-                (profile.profile_id, minute_start),
+                (scope_val, minute_start),
             ).fetchone()
 
             day_row = self._conn.execute(
-                """
+                f"""
                 SELECT
                     COUNT(*) AS reqs,
                     COALESCE(SUM(actual_input_tokens + actual_cached_tokens
                                  + actual_output_tokens + actual_thinking_tokens), 0) AS toks,
                     COALESCE(SUM(actual_cost_usd), 0.0) AS spend
                 FROM call_events
-                WHERE profile_id = ? AND ts_epoch >= ?;
+                WHERE {scope_col} = ? AND ts_epoch >= ?;
                 """,
-                (profile.profile_id, day_start),
+                (scope_val, day_start),
             ).fetchone()
 
             month_row = self._conn.execute(
-                """
+                f"""
                 SELECT COALESCE(SUM(actual_cost_usd), 0.0) AS spend
                 FROM call_events
-                WHERE profile_id = ? AND ts_epoch >= ?;
+                WHERE {scope_col} = ? AND ts_epoch >= ?;
                 """,
-                (profile.profile_id, month_start),
+                (scope_val, month_start),
             ).fetchone()
 
             res_row = self._conn.execute(
-                """
+                f"""
                 SELECT
                     COUNT(*) AS reqs,
                     COALESCE(SUM(reserved_tokens), 0) AS toks,
                     COALESCE(SUM(reserved_cost_usd), 0.0) AS cost
                 FROM reservations
-                WHERE profile_id = ? AND expires_epoch > ?;
+                WHERE {scope_col} = ? AND expires_epoch > ?;
                 """,
-                (profile.profile_id, now_epoch),
+                (scope_val, now_epoch),
             ).fetchone()
 
             hdr_rpm = hdr_tpm = hdr_rpd = hdr_tpd = None
@@ -409,8 +433,8 @@ class SQLiteQuotaLedger:
                     """
                     INSERT INTO reservations (
                         reservation_id, profile_id, reserved_tokens,
-                        reserved_cost_usd, created_epoch, expires_epoch
-                    ) VALUES (?, ?, ?, ?, ?, ?);
+                        reserved_cost_usd, created_epoch, expires_epoch, quota_group_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?);
                     """,
                     (
                         reservation_id,
@@ -419,6 +443,7 @@ class SQLiteQuotaLedger:
                         estimate.estimated_cost_usd,
                         now_epoch,
                         expires_epoch,
+                        profile.quota_group_id,
                     ),
                 )
                 self._conn.execute("COMMIT;")
@@ -466,8 +491,9 @@ class SQLiteQuotaLedger:
                         est_input_tokens, est_cached_tokens, est_output_p50, est_output_p90,
                         est_thinking_p90, est_cost_usd,
                         actual_input_tokens, actual_cached_tokens, actual_output_tokens,
-                        actual_thinking_tokens, actual_cost_usd, latency_ms, ts_epoch
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        actual_thinking_tokens, actual_cost_usd, latency_ms, ts_epoch,
+                        quota_group_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                     """,
                     (
                         profile.profile_id,
@@ -489,6 +515,7 @@ class SQLiteQuotaLedger:
                         usage.cost_usd,
                         usage.latency_ms,
                         ts_epoch,
+                        profile.quota_group_id,
                     ),
                 )
                 self._update_calibration_locked(

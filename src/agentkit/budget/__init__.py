@@ -1,5 +1,14 @@
 """agentkit.budget: pre-flight token estimation, quota ledger, circuit breaker, and routing."""
 
+from .actor_quota import (
+    ActorQuotaDecision,
+    ActorQuotaGuard,
+    ActorQuotaPolicy,
+    GuardedBudgetRouter,
+    GuardedRoutingDecision,
+    PlanRegistry,
+)
+from .actor_store import SQLiteActorQuotaStore
 from .circuit_breaker import CircuitBreaker, CircuitBreakerConfig
 from .estimator import DefaultTokenEstimator
 from .ledger import (
@@ -11,6 +20,7 @@ from .ledger import (
 )
 from .models import (
     AccountProfile,
+    ActorUsageSnapshot,
     ActualUsage,
     BreakerStatus,
     CalibrationStats,
@@ -35,12 +45,17 @@ from .models import (
     UsageSnapshot,
     compute_cost_usd,
 )
-from .protocols import LLMProvider, QuotaLedger, TokenEstimator
+from .protocols import ActorQuotaStore, LLMProvider, QuotaLedger, TokenEstimator
 from .router import BudgetRouter, RouterConfig
 from .timeout_executor import TimeoutExecutor, TimeoutResult
 
 __all__ = [
     "AccountProfile",
+    "ActorQuotaDecision",
+    "ActorQuotaGuard",
+    "ActorQuotaPolicy",
+    "ActorQuotaStore",
+    "ActorUsageSnapshot",
     "ActualUsage",
     "BreakerStatus",
     "BudgetRouter",
@@ -52,11 +67,14 @@ __all__ = [
     "DailyWindowMode",
     "DefaultTokenEstimator",
     "ErrorKind",
+    "GuardedBudgetRouter",
+    "GuardedRoutingDecision",
     "HeaderMode",
     "LLMProvider",
     "MediaItem",
     "MediaKind",
     "Modality",
+    "PlanRegistry",
     "ProviderCallError",
     "ProviderError",
     "ProviderResponse",
@@ -66,6 +84,7 @@ __all__ = [
     "RouterConfig",
     "RoutingAction",
     "RoutingDecision",
+    "SQLiteActorQuotaStore",
     "SQLiteQuotaLedger",
     "ThinkingLevel",
     "Tier",

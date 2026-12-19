@@ -109,13 +109,19 @@ class OpenAICompatibleRESTProvider:
         provider_name: str = "openai",
         timeout_sec: float = 120.0,
         user_agent: str = "agentkit-budget/0.3",
+        max_inline_media_bytes: int = 4 * 1024 * 1024,
         opener: Callable[..., Any] | None = None,
     ) -> None:
+        if max_inline_media_bytes <= 0:
+            raise ValueError(
+                f"max_inline_media_bytes must be > 0, got {max_inline_media_bytes}"
+            )
         self.name = provider_name
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._timeout_sec = timeout_sec
         self._user_agent = user_agent
+        self._max_inline_media_bytes = max_inline_media_bytes
         self._opener = opener or urllib.request.urlopen
 
     def build_url(self) -> str:
@@ -132,14 +138,36 @@ class OpenAICompatibleRESTProvider:
         return headers
 
     def build_payload(self, profile: AccountProfile, spec: CallSpec) -> dict[str, Any]:
+        user_content: str | list[dict[str, Any]]
         if spec.media_items:
-            raise NotImplementedError(
-                "Inline media serialization is not yet supported in OpenAICompatibleRESTProvider"
-            )
-        messages: list[dict[str, str]] = []
+            content_parts: list[dict[str, Any]] = [{"type": "text", "text": spec.prompt_text}]
+            total_bytes = 0
+            for item in spec.media_items:
+                b64 = item.to_base64()
+                if b64 is None:
+                    raise ValueError(
+                        "MediaItem requires data_bytes or inline_b64 for inline provider invocation"
+                    )
+                total_bytes += item.encoded_size_bytes()
+                if total_bytes > self._max_inline_media_bytes:
+                    raise ValueError(
+                        f"Inline media payload ({total_bytes} bytes) exceeds "
+                        f"max_inline_media_bytes ({self._max_inline_media_bytes})"
+                    )
+                content_parts.append(
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:{item.mime_type};base64,{b64}"},
+                    }
+                )
+            user_content = content_parts
+        else:
+            user_content = spec.prompt_text
+
+        messages: list[dict[str, Any]] = []
         if spec.system_text:
             messages.append({"role": "system", "content": spec.system_text})
-        messages.append({"role": "user", "content": spec.prompt_text})
+        messages.append({"role": "user", "content": user_content})
 
         payload: dict[str, Any] = {
             "model": profile.model,

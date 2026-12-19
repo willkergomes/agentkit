@@ -7,10 +7,12 @@ from typing import Protocol, runtime_checkable
 
 from .models import (
     AccountProfile,
+    ActorUsageSnapshot,
     ActualUsage,
     BreakerStatus,
     CalibrationStats,
     CallSpec,
+    Modality,
     ProviderError,
     ProviderResponse,
     RateLimitSnapshot,
@@ -108,6 +110,53 @@ class QuotaLedger(Protocol):
         ...
 
     def save_breaker(self, status: BreakerStatus) -> None:
+        ...
+
+    def prune(self, *, retain_days: int = 35, now_utc: datetime | None = None) -> int:
+        ...
+
+
+@runtime_checkable
+class ActorQuotaStore(Protocol):
+    """Durable per-actor (user/tenant/session) quota store contract."""
+
+    def get_usage(
+        self,
+        actor_id: str,
+        *,
+        scope_id: str | None,
+        day_start_utc: datetime,
+        now_utc: datetime,
+    ) -> ActorUsageSnapshot:
+        ...
+
+    def reserve(
+        self,
+        actor_id: str,
+        *,
+        scope_id: str | None,
+        modality: Modality,
+        estimated_tokens: int,
+        estimated_cost_usd: float,
+        ttl_sec: float = 120.0,
+        now_utc: datetime,
+    ) -> str:
+        ...
+
+    def release_reservation(self, reservation_id: str) -> None:
+        ...
+
+    def record_usage(
+        self,
+        actor_id: str,
+        *,
+        scope_id: str | None,
+        modality: Modality,
+        actual_tokens: int,
+        actual_cost_usd: float,
+        reservation_id: str | None = None,
+        timestamp_utc: datetime,
+    ) -> None:
         ...
 
     def prune(self, *, retain_days: int = 35, now_utc: datetime | None = None) -> int:

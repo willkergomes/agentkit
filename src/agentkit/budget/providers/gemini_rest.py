@@ -189,14 +189,20 @@ class GeminiRESTProvider:
         base_url: str = DEFAULT_GEMINI_BASE_URL,
         timeout_sec: float = 120.0,
         user_agent: str = "agentkit-budget/0.1",
+        max_inline_media_bytes: int = 4 * 1024 * 1024,
         opener: Callable[..., Any] | None = None,
     ) -> None:
         if not api_key:
             raise ValueError("api_key must be non-empty")
+        if max_inline_media_bytes <= 0:
+            raise ValueError(
+                f"max_inline_media_bytes must be > 0, got {max_inline_media_bytes}"
+            )
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
         self._timeout_sec = timeout_sec
         self._user_agent = user_agent
+        self._max_inline_media_bytes = max_inline_media_bytes
         self._opener = opener or urllib.request.urlopen
 
     def build_url(self, model: str) -> str:
@@ -211,15 +217,28 @@ class GeminiRESTProvider:
         }
 
     def build_payload(self, profile: AccountProfile, spec: CallSpec) -> dict[str, Any]:
+        parts: list[dict[str, Any]] = []
         if spec.media_items:
-            raise NotImplementedError(
-                "Inline media serialization is not yet supported in GeminiRESTProvider"
-            )
+            total_bytes = 0
+            for item in spec.media_items:
+                b64 = item.to_base64()
+                if b64 is None:
+                    raise ValueError(
+                        "MediaItem requires data_bytes or inline_b64 for inline provider invocation"
+                    )
+                total_bytes += item.encoded_size_bytes()
+                if total_bytes > self._max_inline_media_bytes:
+                    raise ValueError(
+                        f"Inline media payload ({total_bytes} bytes) exceeds "
+                        f"max_inline_media_bytes ({self._max_inline_media_bytes})"
+                    )
+                parts.append({"inlineData": {"mimeType": item.mime_type, "data": b64}})
+        parts.append({"text": spec.prompt_text})
         payload: dict[str, Any] = {
             "contents": [
                 {
                     "role": "user",
-                    "parts": [{"text": spec.prompt_text}],
+                    "parts": parts,
                 }
             ]
         }

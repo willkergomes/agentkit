@@ -179,12 +179,44 @@ def test_invoke_wraps_http_and_network_errors() -> None:
     assert to_info.value.error.kind == ErrorKind.NETWORK
 
 
-def test_build_payload_rejects_media_items() -> None:
-    provider = GeminiRESTProvider(api_key="k")
-    spec = CallSpec(
+def test_build_payload_inline_base64_and_validation() -> None:
+    import base64
+
+    provider = GeminiRESTProvider(api_key="k", max_inline_media_bytes=16)
+    raw_img = b"\x89PNGtest"
+    spec_bytes = CallSpec(
         task_type="vision",
         prompt_text="describe",
-        media_items=(MediaItem(kind="image", width=512, height=512),),
+        media_items=(MediaItem(kind="image", mime_type="image/png", data_bytes=raw_img),),
     )
-    with pytest.raises(NotImplementedError, match="Inline media serialization"):
-        provider.build_payload(_profile(), spec)
+    payload = provider.build_payload(_profile(), spec_bytes)
+    parts = payload["contents"][0]["parts"]
+    assert parts[0] == {
+        "inlineData": {
+            "mimeType": "image/png",
+            "data": base64.b64encode(raw_img).decode("ascii"),
+        }
+    }
+    assert parts[1] == {"text": "describe"}
+
+    # Missing bytes and inline_b64 -> ValueError.
+    with pytest.raises(ValueError, match="data_bytes or inline_b64"):
+        provider.build_payload(
+            _profile(),
+            CallSpec(
+                task_type="vision",
+                prompt_text="describe",
+                media_items=(MediaItem(kind="image", width=64, height=64),),
+            ),
+        )
+
+    # Exceeds max_inline_media_bytes -> ValueError.
+    with pytest.raises(ValueError, match="max_inline_media_bytes"):
+        provider.build_payload(
+            _profile(),
+            CallSpec(
+                task_type="vision",
+                prompt_text="describe",
+                media_items=(MediaItem(kind="image", data_bytes=b"x" * 32),),
+            ),
+        )

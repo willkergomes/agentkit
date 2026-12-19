@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -39,6 +40,7 @@ class RoutingAction(StrEnum):
     DOWNGRADE = "downgrade"
     DEFER_BATCH = "defer_batch"
     DENY = "deny"
+    DENY_ACTOR_QUOTA = "deny_actor_quota"
 
 
 class CircuitState(StrEnum):
@@ -87,6 +89,7 @@ class AccountProfile:
     quota_reset_tz: str = "UTC"
     daily_window_mode: DailyWindowMode = "calendar_day"
     modality_priorities: Mapping[Modality, int] = field(default_factory=dict)
+    quota_group_id: str | None = None
     enabled: bool = True
 
     def priority_for(self, modality: Modality) -> int:
@@ -111,7 +114,7 @@ class AccountProfile:
 
 @dataclass(frozen=True)
 class MediaItem:
-    """Descriptor for multimodal inputs used during pre-flight token estimation."""
+    """Descriptor for multimodal inputs used during pre-flight token estimation and REST calls."""
 
     kind: MediaKind
     mime_type: str = "application/octet-stream"
@@ -120,6 +123,23 @@ class MediaItem:
     duration_sec: float | None = None
     fps: float = 1.0
     size_bytes: int | None = None
+    data_bytes: bytes | None = None
+    inline_b64: str | None = None
+
+    def to_base64(self) -> str | None:
+        if self.inline_b64 is not None:
+            return self.inline_b64
+        if self.data_bytes is not None:
+            return base64.b64encode(self.data_bytes).decode("ascii")
+        return None
+
+    def encoded_size_bytes(self) -> int:
+        if self.data_bytes is not None:
+            return len(self.data_bytes)
+        if self.inline_b64 is not None:
+            stripped = self.inline_b64.strip().rstrip("=")
+            return (len(stripped) * 3) // 4
+        return self.size_bytes or 0
 
 
 @dataclass(frozen=True)
@@ -305,6 +325,26 @@ class RoutingDecision:
     reservation_id: str | None = None
     reason: str = ""
     rejected_profiles: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class ActorUsageSnapshot:
+    """Per-actor sliding-window and scoped quota consumption."""
+
+    actor_id: str
+    requests_last_minute: int
+    text_requests_today: int
+    multimodal_requests_today: int
+    multimodal_requests_in_scope: int
+    tokens_today: int
+    spend_today_usd: float
+    reserved_requests_minute: int = 0
+    reserved_text_today: int = 0
+    reserved_multimodal_today: int = 0
+    reserved_multimodal_in_scope: int = 0
+    reserved_tokens_today: int = 0
+    reserved_cost_usd: float = 0.0
+    oldest_minute_event_epoch: float | None = None
 
 
 def compute_cost_usd(

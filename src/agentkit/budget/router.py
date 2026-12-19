@@ -42,6 +42,7 @@ class RouterConfig:
     enable_thinking_downgrade: bool = True
     thinking_fallback_order: tuple[ThinkingLevel, ...] = ("HIGH", "MEDIUM", "LOW", "NONE")
     min_interval_seconds: float = 0.0
+    propagate_group_daily_quota: bool = True
 
     def __post_init__(self) -> None:
         if self.min_interval_seconds < 0.0:
@@ -476,12 +477,17 @@ class BudgetRouter:
         if error.kind == ErrorKind.MODEL_NOT_FOUND:
             self._pacer.rollback()
         status = self.circuit_breaker.record_error(profile, error)
+        gid = profile.quota_group_id
         if error.kind == ErrorKind.FATAL_SPEND_CAP:
-            for sibling in self._profiles:
-                if (
-                    sibling.profile_id != profile.profile_id
-                    and sibling.provider == profile.provider
-                    and sibling.account_id == profile.account_id
-                ):
-                    self.circuit_breaker.record_error(sibling, error)
+            for sib in self._profiles:
+                if sib.profile_id == profile.profile_id:
+                    continue
+                same_acct = sib.provider == profile.provider and sib.account_id == profile.account_id
+                same_grp = bool(gid) and sib.quota_group_id == gid
+                if same_acct or same_grp:
+                    self.circuit_breaker.record_error(sib, error)
+        elif error.kind == ErrorKind.FATAL_QUOTA_DAILY and self.config.propagate_group_daily_quota and gid:
+            for sib in self._profiles:
+                if sib.profile_id != profile.profile_id and sib.quota_group_id == gid:
+                    self.circuit_breaker.record_error(sib, error)
         return status

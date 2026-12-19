@@ -202,12 +202,48 @@ def test_invoke_wraps_http_network_and_rejects_media() -> None:
         prov_to.invoke(_profile(), CallSpec(task_type="qa", prompt_text="hi"))
     assert to_info.value.error.kind == ErrorKind.NETWORK
 
-    with pytest.raises(NotImplementedError, match="Inline media serialization"):
+    with pytest.raises(ValueError, match="data_bytes or inline_b64"):
         prov_http.build_payload(
             _profile(),
             CallSpec(
                 task_type="vision",
                 prompt_text="see",
                 media_items=(MediaItem(kind="image", width=128, height=128),),
+            ),
+        )
+
+
+def test_build_payload_inline_base64_and_size_limit() -> None:
+    import base64
+
+    provider = OpenAICompatibleRESTProvider(api_key="k", max_inline_media_bytes=16)
+    # Plain string preserved when media_items is empty.
+    plain = provider.build_payload(_profile(), CallSpec(task_type="chat", prompt_text="hello"))
+    assert plain["messages"][0]["content"] == "hello"
+
+    # Inline bytes -> data URI array.
+    raw_img = b"\x89PNGtest"
+    b64 = base64.b64encode(raw_img).decode("ascii")
+    mm = provider.build_payload(
+        _profile(),
+        CallSpec(
+            task_type="vision",
+            prompt_text="describe",
+            media_items=(MediaItem(kind="image", mime_type="image/png", data_bytes=raw_img),),
+        ),
+    )
+    assert mm["messages"][0]["content"] == [
+        {"type": "text", "text": "describe"},
+        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
+    ]
+
+    # Exceeds max_inline_media_bytes -> ValueError.
+    with pytest.raises(ValueError, match="max_inline_media_bytes"):
+        provider.build_payload(
+            _profile(),
+            CallSpec(
+                task_type="vision",
+                prompt_text="describe",
+                media_items=(MediaItem(kind="image", inline_b64=base64.b64encode(b"x" * 32).decode("ascii")),),
             ),
         )
