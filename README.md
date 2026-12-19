@@ -8,11 +8,12 @@ Core modules have **zero mandatory third-party runtime dependencies** (Python 3.
 
 | Subpackage | Status | Responsibility |
 | --- | --- | --- |
-| `agentkit.budget` | **Wave 1 (Implemented)** | Pre-flight token estimation, SQLite WAL quota ledger, EWMA/quantile self-calibration, circuit breaker, admission control & multi-account/model routing, stdlib Gemini REST adapter |
-| `agentkit.structured` | **Wave 2A (Implemented)** | `extract_json`, `PipeTableSerializer`, zero-token immutable normalizers, `DefaultPayloadMerger` (`protected_keys`), `StructuredPipeline` with stateless repair, optional `PydanticVerifier` |
-| `agentkit.batch` | **Wave 2B (Implemented)** | `RunFingerprint`, `BatchRunner` (`cache_key` grouping, original order preserved), `SQLiteCheckpointStore` WAL, `FlightRecorder`, atomic `FileTraceStore` |
-| `agentkit.media` | **Wave 2C (Implemented)** | Streaming SHA-256 discovery, `MediaPreIndexer`, `SQLiteMediaCacheStore` WAL and `AtomicJsonMediaCacheStore` |
-| `agentkit.evals` | **Wave 3 (Implemented)** | `DualLayerEvaluator` (L1 deterministic + L2 degradable judge), event-sourced `UsageReportBuilder` (traces & read-only SQLite), Markdown report renderers |
+| `agentkit.budget` | **Wave 1 + v0.4.0 (Implemented)** | Pre-flight token estimation, SQLite WAL quota ledger (`quota_group_id`), `ActorQuotaGuard` (`PlanRegistry`, `GuardedBudgetRouter`), circuit breaker, Gemini & OpenAI-compat REST adapters (inline base64), `TimeoutExecutor` |
+| `agentkit.structured` | **Wave 2A + v0.4.0 (Implemented)** | `extract_json` (`<think>` stripping), `PipeTableSerializer`, zero-token immutable normalizers, `DefaultPayloadMerger` (`protected_keys`), `StructuredPipeline`, `ConversationalDraftEngine`, optional `PydanticVerifier` |
+| `agentkit.batch` | **Wave 2B (Implemented)** | `RunFingerprint`, `BatchRunner` (`cache_key` grouping, original order preserved), `SQLiteCheckpointStore` WAL, `FlightRecorder`, atomic `FileTraceStore` & `RingBufferJsonlTraceStore` |
+| `agentkit.media` | **Wave 2C (Implemented)** | Streaming SHA-256 discovery, `MediaPreIndexer`, `SQLiteMediaCacheStore` WAL, `AtomicJsonMediaCacheStore`, `prune_directory_lru` |
+| `agentkit.evals` | **Wave 3 (Implemented)** | `DualLayerEvaluator` (L1 deterministic + L2 degradable judge), event-sourced `UsageReportBuilder` (peak 60s RPM/TPM & mock filter), Markdown report renderers |
+| `agentkit.safety` | **Wave 6B (Implemented)** | 0-token `InputGuard` (size/spam/EN+PT-BR injection + XML fence escaping) and checksum-validated PII/secret redactors (CPF, CNPJ, Luhn card, email, phone, tokens) |
 
 ## How Applications Compose `agentkit`
 

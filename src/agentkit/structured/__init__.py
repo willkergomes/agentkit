@@ -1,5 +1,14 @@
-"""agentkit.structured: PipeTableSerializer and Extract -> Normalize -> Merge -> Verify -> Repair."""
+"""agentkit.structured: PipeTableSerializer, Extract -> Normalize -> Merge -> Verify -> Repair, and Dialogue."""
 
+from .dialogue import (
+    ChatMessage,
+    ConversationalDraftEngine,
+    DialogueConfig,
+    DialogueState,
+    DialogueStatus,
+    DialogueTurnResult,
+    LocalIntentResult,
+)
 from .extractor import extract_json, strip_thinking_blocks
 from .models import (
     ExtractionError,
@@ -22,14 +31,30 @@ from .normalizers import (
 )
 from .pipe_table import PipeTableSerializer
 from .pipeline import DefaultPayloadMerger, StructuredPipeline
-from .protocols import Normalizer, PayloadMerger, RepairClient, Verifier
+from .protocols import (
+    DraftModelClient,
+    IntentRouter,
+    Normalizer,
+    PayloadMerger,
+    RepairClient,
+    Verifier,
+)
 from .pydantic_adapter import PydanticVerifier
 
 __all__ = [
+    "ChatMessage",
     "CompositeNormalizer",
+    "ConversationalDraftEngine",
     "DefaultPayloadMerger",
+    "DialogueConfig",
+    "DialogueState",
+    "DialogueStatus",
+    "DialogueTurnResult",
+    "DraftModelClient",
     "ExtractionError",
     "FunctionNormalizer",
+    "IntentRouter",
+    "LocalIntentResult",
     "Normalizer",
     "PayloadMerger",
     "PipeTableSerializer",

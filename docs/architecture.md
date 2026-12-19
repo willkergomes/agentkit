@@ -201,6 +201,13 @@ trace JSON dir / SQLite call_events (read-only) ──▶ UsageReportBuilder
 - **`agentkit.budget.providers.OpenAICompatibleRESTProvider`**: stdlib `/chat/completions` adapter supporting OpenAI and local servers (`llama-server`, Ollama, LM Studio, vLLM) with `Authorization: Bearer` header-only auth (omitted when `api_key` is `None`/empty), `cached_tokens` / `reasoning_tokens` subtraction, and `classify_openai_error()`.
 - **`agentkit.structured.strip_thinking_blocks()`**: strips closed `<think>...</think>` blocks and trailing unclosed `<think>` reasoning before JSON extraction (enabled by default in `extract_json(..., strip_thinking=True)`).
 
+## `v0.4.0` Multi-Tenant Safety, Quotas & Dialogue (Wave 6)
+
+- **`agentkit.budget` (`ActorQuotaGuard`, `quota_group_id`, inline multimodal)**: per-actor RPM/RPD/scope/token/budget enforcement via `SQLiteActorQuotaStore` + `PlanRegistry` + `GuardedBudgetRouter` (`DENY_ACTOR_QUOTA` never mutates provider circuit breakers); `quota_group_id` shared RPM/RPD/daily propagation; inline base64 `MediaItem` serialization (`inlineData` / `image_url` data URI) guarded by `max_inline_media_bytes`.
+- **`agentkit.safety` (`InputGuard`, validated redactors)**: 0-token input size/spam/EN+PT-BR injection checks, XML closing-tag escape (`wrap_untrusted_text`), and checksum-validated PII/secret redactors (CPF, CNPJ, Luhn card, email, phone, API tokens).
+- **`agentkit.structured` (`ConversationalDraftEngine`)**: bounded multi-turn structured draft collector with 0-token `IntentRouter` bypass, `history_window` compression, `max_turns` hard cap, and `protected_keys` enforcement.
+
+
 
 
 

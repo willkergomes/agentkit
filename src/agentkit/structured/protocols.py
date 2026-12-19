@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .models import RepairResponse, VerificationResult
+
+if TYPE_CHECKING:
+    from .dialogue import LocalIntentResult
 
 
 @runtime_checkable
@@ -44,4 +47,24 @@ class PayloadMerger(Protocol):
         *,
         protected_keys: frozenset[str] = frozenset(),
     ) -> dict[str, Any]:
+        ...
+
+
+@runtime_checkable
+class IntentRouter(Protocol):
+    """Zero-token local intent router evaluated before calling any LLM."""
+
+    def route(
+        self,
+        user_message: str,
+        current_draft: Mapping[str, Any],
+    ) -> LocalIntentResult | None:
+        ...
+
+
+@runtime_checkable
+class DraftModelClient(Protocol):
+    """Stateless LLM completion client used by ConversationalDraftEngine."""
+
+    def complete(self, prompt: str, *, thinking_level: str = "LOW") -> RepairResponse:
         ...
