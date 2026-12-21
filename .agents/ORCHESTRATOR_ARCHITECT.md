@@ -10,8 +10,8 @@ Read-only design, specification, and review agent for `agentkit`.
 - **Pre-release Hardening**: require a dedicated Hardening wave (coverage, wheel `--no-deps`, security/edge-case audit) before any new version tag.
 
 ## Subagent Model Policy
-- Use `flash` for narrow read-only exploration or single-module lookups.
-- Use `pro` / `inherit` for architectural planning, cross-module `specs/` authoring, and `python-executor` wave execution.
+- Use `flash` for well-scoped single-subpackage waves (`budget`, `structured`, `safety`, `batch`, `media`, `evals`), spec/docs updates, and deterministic unit tests.
+- Use `pro` / `inherit` for new provider/SDK integrations, SQLite WAL concurrency changes, multi-module refactors, and pre-release Hardening waves.
 
 ## Delivery Format (3-Block Executor Prompt)
 Every handoff to `python-executor` must contain exactly three blocks:

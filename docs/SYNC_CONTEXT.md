@@ -22,7 +22,8 @@
 - [x] **Wave 2B — `agentkit.batch`** (`v0.1.0`): `RunFingerprint`, `BatchRunner`, `SQLiteCheckpointStore`, `FlightRecorder`, `FileTraceStore`
 - [x] **Wave 2C — `agentkit.media`** (`v0.1.0`): streaming SHA-256 discovery, `MediaPreIndexer`, `SQLiteMediaCacheStore`, `AtomicJsonMediaCacheStore`
 - [x] **Wave 3 — `agentkit.evals`** (`v0.1.0`): `DualLayerEvaluator`, event-sourced `UsageReportBuilder`, Markdown renderers
-- [x] **Wave 4A — Closeout `v0.1.0`**: `tools/vendor.py` (`VENDOR_MANIFEST.json`), `examples/simulate_routing.py`, initial `README.md`
+- [x] **Phase 4 — Closeout `v0.1.0`**: `tools/vendor.py` (`VENDOR_MANIFEST.json`), `examples/simulate_routing.py`, initial `README.md`
+- [x] **Wave 4A — AST Architecture Health & Governance**: `tests/test_architecture_health.py`, `.agents/` profiles, DRY docs
 - [x] **Wave 4B — `v0.2.0` Live-Agent Capabilities**: `modality_priorities`, `_QuotaPacer`, `TimeoutExecutor`, `RingBufferJsonlTraceStore`, 60s peak metrics + mock filter, `prune_directory_lru`
 - [x] **Wave 5 — `v0.3.0` Adapters, Safety & CI Parity**: `strip_thinking_blocks`, `OpenAICompatibleRESTProvider`, GitHub Actions CI, `.gitattributes`, `.editorconfig`
 - [x] **Wave 6A–6C — `v0.4.0` Multi-Tenant Quotas, Safety & Dialogue**: `ActorQuotaGuard`/`GuardedBudgetRouter`, `quota_group_id`, inline base64 media, `agentkit.safety` (`InputGuard` + checksum redactors), `ConversationalDraftEngine` + `IntentRouter`, `--cov-fail-under=90`
