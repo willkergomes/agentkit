@@ -31,10 +31,13 @@ flowchart LR
 
 ## Documentation
 
-- [docs/architecture.md](docs/architecture.md) — Module boundaries, PEP 544 protocols, SQLite WAL schemas, and configurable trade-offs.
+- [docs/SYNC_CONTEXT.md](docs/SYNC_CONTEXT.md) — Live project state, locked decisions, and wave checklist (SSoT).
+- [specs/000-architecture-and-modules.md](specs/000-architecture-and-modules.md) — Executable specs (`000`–`004`): [budget](specs/001-budget-spec.md), [structured](specs/002-structured-spec.md), [safety](specs/003-safety-spec.md), [batch / media / evals](specs/004-batch-media-evals-spec.md).
+- [docs/ARCHITECTURE_DECISIONS.md](docs/ARCHITECTURE_DECISIONS.md) — Architecture Decision Records (`ADR-001`–`ADR-006`).
+- [docs/architecture.md](docs/architecture.md) — High-level architectural overview and cross-module composition flows.
+- [docs/roadmap.md](docs/roadmap.md) — Forward-looking `v0.5.0+` candidate evolutions.
 - [docs/market_positioning_and_strategy.md](docs/market_positioning_and_strategy.md) — Market comparison, 2-adapter discipline, 3-stage hybrid API map, and `wenna-agentkit` branding.
-- [docs/lessons_and_roadmap.md](docs/lessons_and_roadmap.md) — Empirical lessons, comparative references, and wave status checklist.
-- [docs/roadmap.md](docs/roadmap.md) — Evolution roadmap, candidate tweaks, and decision log for future iterations.
+- [LICENSE](LICENSE) — MIT License.
 
 ## Quick Setup
 

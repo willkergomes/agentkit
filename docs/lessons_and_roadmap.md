@@ -1,3 +1,5 @@
+> **Historical Archive (Cold)**: Live wave status has moved to [SYNC_CONTEXT.md](SYNC_CONTEXT.md), locked ADRs to [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md), and authoritative module contracts to [../specs/000-architecture-and-modules.md](../specs/000-architecture-and-modules.md). This file preserves the original empirical lessons and comparative reference map.
+
 # AgentKit — Lições Aprendidas, Trade-offs e Referências de Extração
 
 Este documento preserva o contexto arquitetural de dois projetos anteriores (`cow-vision-agent` e o agente híbrido do desafio HackerRank Orchestrate) para guiar as Ondas 1–3 do `agentkit` sem repetir erros operacionais.

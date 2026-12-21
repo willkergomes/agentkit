@@ -178,11 +178,25 @@ def test_version_consistency_and_governance_docs() -> None:
     pyproject_data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert pyproject_data["project"]["version"] == agentkit.__version__
 
-    orchestrator_doc = REPO_ROOT / ".agents" / "ORCHESTRATOR_ARCHITECT.md"
-    executor_doc = REPO_ROOT / ".agents" / "EXECUTOR.md"
-    assert orchestrator_doc.is_file() and orchestrator_doc.read_text(encoding="utf-8").strip()
-    assert executor_doc.is_file() and executor_doc.read_text(encoding="utf-8").strip()
+    required_docs = (
+        REPO_ROOT / ".agents" / "ORCHESTRATOR_ARCHITECT.md",
+        REPO_ROOT / ".agents" / "EXECUTOR.md",
+        REPO_ROOT / "docs" / "SYNC_CONTEXT.md",
+        REPO_ROOT / "docs" / "ARCHITECTURE_DECISIONS.md",
+        REPO_ROOT / "LICENSE",
+        REPO_ROOT / "CITATION.cff",
+        REPO_ROOT / "specs" / "000-architecture-and-modules.md",
+        REPO_ROOT / "specs" / "001-budget-spec.md",
+        REPO_ROOT / "specs" / "002-structured-spec.md",
+        REPO_ROOT / "specs" / "003-safety-spec.md",
+        REPO_ROOT / "specs" / "004-batch-media-evals-spec.md",
+    )
+    for doc in required_docs:
+        assert doc.is_file() and doc.read_text(encoding="utf-8").strip(), (
+            f"Missing or empty governance/spec file: {doc}"
+        )
 
     agents_md = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert ".agents/" in agents_md
-    assert "docs/lessons_and_roadmap.md" in agents_md
+    assert "docs/SYNC_CONTEXT.md" in agents_md
+    assert "specs/" in agents_md

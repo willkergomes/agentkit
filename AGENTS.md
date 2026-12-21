@@ -1,23 +1,24 @@
 # AgentKit — Engineering Rules
 
-Read `docs/lessons_and_roadmap.md` for architecture lessons, live wave status (SSoT), and reference files.
-See `.agents/` (`ORCHESTRATOR_ARCHITECT.md`, `EXECUTOR.md`) for multi-agent workflow profiles.
+Read Hot docs first: `AGENTS.md`, `docs/SYNC_CONTEXT.md`, `.agents/ORCHESTRATOR_ARCHITECT.md`, `.agents/EXECUTOR.md`.
 
 ## Non-Negotiable Constraints
-- **Python 3.11+ & Stdlib-First Core**: Zero mandatory third-party runtime dependencies in `src/agentkit/` (`stdlib` + built-in `sqlite3` WAL only). Optional integrations (`tiktoken`, `pydantic`, `httpx`, provider SDKs) belong strictly in `pyproject.toml` extras.
-- **Module Isolation**: Keep `budget`, `structured`, `batch`, `media`, and `evals` decoupled via `Protocol` interfaces (PEP 544). Never leak domain-specific schemas or business logic into `agentkit`.
-- **Security**: Never hardcode secrets or pass API keys in URL query strings (always use headers such as `x-goog-api-key` and read keys from environment variables).
-- **Resilience & Cost Safety**: Always classify transient vs. fatal errors (never blindly retry spend-cap/quota-exhausted errors). Never rely solely on in-memory usage counters across resumable runs.
-- **Offline-First Testing**: Every new feature or bugfix must ship with deterministic, zero-token `pytest` unit tests (mocked providers/HTTP).
+- **Python 3.11+ Stdlib-First Core**: Zero mandatory third-party runtime dependencies in `src/agentkit/` (`stdlib` + built-in `sqlite3` WAL only). Optional extras (`tiktoken`, `pydantic`, `tzdata`) belong strictly in `pyproject.toml` and MUST be lazily imported inside functions.
+- **Horizontal Module Isolation**: Keep all 6 subpackages (`budget`, `structured`, `safety`, `batch`, `media`, `evals`) strictly isolated via PEP 544 `Protocol`s (zero cross-subpackage imports). Never leak domain-specific schemas into `agentkit`.
+- **Security**: Never hardcode secrets or pass API keys in URL query strings (use headers such as `x-goog-api-key` or `Authorization: Bearer`). `RedactionResult` and `GuardResult` must never store raw secrets or PII.
+- **Resilience & FinOps**: Classify transient vs. fatal errors (never blindly retry spend-cap/quota-exhausted errors). `DENY_ACTOR_QUOTA` must never mutate provider `CircuitBreaker` state. Never rely solely on in-memory usage counters across resumable runs.
+- **Offline-First Testing**: Every feature or bugfix ships with deterministic, zero-token `pytest` unit tests (`>= 90%` coverage).
 
-## Workflow & Verification
-- Before implementing a new wave or changing public `Protocol` signatures, present a concise plan and wait for approval.
-- Run `pytest` (including `tests/test_architecture_health.py`), `mypy`, and `ruff` before marking any task complete.
-- Update the wave status checklist in `docs/lessons_and_roadmap.md` when a wave finishes.
+## Spec-Driven Workflow & Verification
+- Align or update `specs/*.md` before starting new waves or changing public `Protocol` signatures; get user approval before dispatching execution.
+- Archive every wave's 3-block prompt verbatim in `.agents/prompts/wave-XX-<name>.md`.
+- Run `pytest --cov=agentkit --cov-fail-under=90` (includes `tests/test_architecture_health.py`), `mypy --strict`, `ruff`, and a wheel `--no-deps` smoke check when Python modules or exports change.
+- Update `docs/SYNC_CONTEXT.md` when a wave finishes; run a pre-release Hardening wave before creating any new version tag.
 
 ## Git Hygiene
-- Create **1 atomic Conventional Commit per wave** and verify a clean `git status` before starting the next wave.
+- Create **1 atomic English Conventional Commit per wave**, verify a clean `git status`, and never run `git push` unless explicitly instructed.
 
 ## Documentation Tiering (Token Economy)
-- **Hot** (load first): `AGENTS.md`, `docs/lessons_and_roadmap.md` (constraints + live wave SSoT).
-- **Warm** (load on demand): `docs/architecture.md`, `docs/roadmap.md`, `docs/market_positioning_and_strategy.md` (deep contracts + ADRs/backlog + positioning).
+- **Hot** (load first): `AGENTS.md`, `docs/SYNC_CONTEXT.md`, `.agents/ORCHESTRATOR_ARCHITECT.md`, `.agents/EXECUTOR.md`.
+- **Warm** (load on demand): `specs/*.md`, `docs/ARCHITECTURE_DECISIONS.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/market_positioning_and_strategy.md`, `README.md`.
+- **Cold** (archival): `docs/lessons_and_roadmap.md` (historical empirical lessons), `.agents/prompts/*`.
