@@ -5,6 +5,8 @@ Zero-token JSON extraction, compact pipe-table serialization, immutable normaliz
 ## 1. JSON & Reasoning Extraction (`extractor.py`)
 
 - `strip_thinking_blocks(text: str) -> str`: strips closed `<think>...</think>` blocks and any trailing unclosed `<think>` reasoning block (case-insensitive).
+- `strip_thinking_and_fences(text: str, *, languages: Sequence[str] | None = None) -> str` (`v0.5.0`): calls `strip_thinking_blocks(text).strip()`, extracts the inner body of a matching fenced markdown block (any `[A-Za-z0-9_+-]*` language tag when `languages=None`, or case-insensitive `languages` / unlabeled fence when provided), and falls back to stripping outer opening/closing ```` ``` ```` lines.
+- `strip_thinking_and_outer_fences(text: str) -> str` (`v0.5.0`): calls `strip_thinking_blocks(text).strip()` and strips ONLY outer markdown fences (`len(lines) >= 2`, opening ` ```... `, closing ` ``` `), preserving inner fenced code blocks for Markdown documentation outputs.
 - `extract_json(raw_text: str, *, expect_object: bool = True, strip_thinking: bool = True) -> Any`:
   - Strips UTF-8 BOM (`\ufeff`), optional `<think>` blocks (`strip_thinking=True` by default), and markdown code fences.
   - Fast path via `json.loads()`, fallback scan via `json.JSONDecoder.raw_decode()` handling surrounding prose and nested braces inside JSON string values.

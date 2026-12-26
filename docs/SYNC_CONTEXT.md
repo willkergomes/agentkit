@@ -28,3 +28,4 @@
 - [x] **Wave 5 — `v0.3.0` Adapters, Safety & CI Parity**: `strip_thinking_blocks`, `OpenAICompatibleRESTProvider`, GitHub Actions CI, `.gitattributes`, `.editorconfig`
 - [x] **Wave 6A–6C — `v0.4.0` Multi-Tenant Quotas, Safety & Dialogue**: `ActorQuotaGuard`/`GuardedBudgetRouter`, `quota_group_id`, inline base64 media, `agentkit.safety` (`InputGuard` + checksum redactors), `ConversationalDraftEngine` + `IntentRouter`, `--cov-fail-under=90`
 - [x] **Wave 07 — Spec-Oriented Docs, `specs/`, `SYNC_CONTEXT`, & OSS Governance**: `specs/000`–`004`, `docs/SYNC_CONTEXT.md`, `docs/ARCHITECTURE_DECISIONS.md`, `.agents/` & `AGENTS.md` alignment, `LICENSE`, `CITATION.cff`
+- [x] **Wave 08A — `v0.5.0` Specs, `agentkit.safety.code`, & Fence Strippers**: updated `specs/001`–`003`, added `CodeAndEnvRedactor` / `sanitize_for_cloud` (`safety/code.py`), and `strip_thinking_and_fences` / `strip_thinking_and_outer_fences` (`structured/extractor.py`)

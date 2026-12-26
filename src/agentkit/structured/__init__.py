@@ -9,7 +9,12 @@ from .dialogue import (
     DialogueTurnResult,
     LocalIntentResult,
 )
-from .extractor import extract_json, strip_thinking_blocks
+from .extractor import (
+    extract_json,
+    strip_thinking_and_fences,
+    strip_thinking_and_outer_fences,
+    strip_thinking_blocks,
+)
 from .models import (
     ExtractionError,
     PipelineResult,
@@ -75,5 +80,7 @@ __all__ = [
     "drop_unknown_keys",
     "extract_json",
     "strip_strings",
+    "strip_thinking_and_fences",
+    "strip_thinking_and_outer_fences",
     "strip_thinking_blocks",
 ]

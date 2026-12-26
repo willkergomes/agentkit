@@ -54,3 +54,19 @@ Helpers: `default_redactors()`, `redact_text(text, redactors=None) -> RedactionR
 ## 5. Zero-Raw-Secret Security Invariant
 
 `RedactionResult` and `GuardResult` MUST NEVER store or return raw secrets or matched PII substrings—only `sanitized_text`, `wrapped_text`, and aggregate integer counts in `counts_by_kind`.
+
+## 6. Code & Environment Redaction (`code.py`, `v0.5.0`)
+
+- `CodeAndEnvRedactor` (`name="code_and_env_secret"`, satisfies `TextRedactor`):
+  - Applies deterministic regex redactions in safe order and returns `(sanitized_text, total_redactions)` without storing raw secrets:
+    1. PEM private key blocks (`-----BEGIN ... PRIVATE KEY-----...-----END ... PRIVATE KEY-----`) -> `[REDACTED_PEM_KEY]`
+    2. Database DSNs with credentials (`postgres`/`postgresql`/`mysql`/`mariadb`/`redis`/`rediss`/`mongodb`/`mongodb+srv`) -> `[REDACTED_DSN]`
+    3. AWS access keys (`AKIA...` / `ASIA...`) -> `[REDACTED_AWS_KEY]`
+    4. Windows user home paths (`<drive>:\Users\<user>...`) -> `[REDACTED_LOCAL_PATH]`
+    5. POSIX user home paths (`/(home|Users)/<user>...`) -> `[REDACTED_LOCAL_PATH]`
+    6. `.env` secret assignments (`SECRET`/`PASSWORD`/`TOKEN`/`API_KEY`/`PRIVATE_KEY`, optional `export`) -> `\1[REDACTED_SECRET]` (preserving variable name and trailing `#` inline comments).
+- `CloudSanitizationResult` (`@dataclass(frozen=True)`): `allowed`, `sanitized_text`, `wrapped_text`, `redactions_count`, `rejection_reason: str | None = None`.
+- `build_code_input_guard(*, external_untrusted: bool = False, max_chars: int = 32_000, max_lines: int = 600) -> InputGuard`:
+  - Uses `GuardConfig` tuned for source code (`max_repeated_char_run=120`, `max_duplicate_line_ratio=0.90`, `min_lines_for_duplicate_check=4`, `block_prompt_injection=external_untrusted`, `envelope_tag="untrusted_external"` if `external_untrusted` else `"repo_source"`) with `redactors=(CodeAndEnvRedactor(), *default_redactors())`.
+- `sanitize_for_cloud(text: str, *, external_untrusted: bool = False, max_chars: int = 32_000, max_lines: int = 600) -> CloudSanitizationResult`:
+  - Runs `build_code_input_guard(...).inspect(text)` and returns a `CloudSanitizationResult` (with empty text and `redactions_count=0` on rejection).

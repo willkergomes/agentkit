@@ -65,3 +65,19 @@ Pre-flight token estimation, SQLite WAL quota ledger, EWMA calibration, circuit 
 
 - `GeminiRESTProvider` (`providers/gemini_rest.py`): sends credentials strictly via `x-goog-api-key` header (never in URL query strings); encodes `spec.media_items` as `inlineData` base64 parts guarded by `max_inline_media_bytes` (default 4 MiB); `classify_gemini_error()`, `parse_rate_limit_headers()`.
 - `OpenAICompatibleRESTProvider` (`providers/openai_compat_rest.py`): posts to `/chat/completions`; sends `Authorization: Bearer` header only when `api_key` is non-empty (cleanly omitted for local `llama-server` / Ollama / LM Studio / vLLM); encodes `spec.media_items` as `image_url` `data:<mime>;base64,...` URIs guarded by `max_inline_media_bytes`; subtracts `cached_tokens` from `prompt_tokens` and `reasoning_tokens` from `completion_tokens`; `classify_openai_error()`.
+  - **`v0.5.0` enhancements**: supports `cache_prompt`, `seed`, and `stop` via `spec.metadata`; falls back to `timings.cache_n` for cached input token accounting when `prompt_tokens_details.cached_tokens` is absent; supports an optional single retry without `response_format` on HTTP `400`/`422`.
+- `LlamaServerClient` (`providers/llama_server.py`, `v0.5.0`):
+  - `HttpResponse` & `HttpTransport` protocol: duck-typed transport backed by stdlib `urllib` by default and compatible with `httpx.Client` / `httpx.MockTransport` without requiring `httpx` in core.
+  - Telemetry & response models: `ServerProps`, `SlotTelemetry`, `ServerLiveTelemetry`, `LlmInvocationResult`.
+  - Endpoints & methods: `/health`, `/models`, `/props`, `/tokenize`, `/slots`, `/infill`, and `chat()`.
+
+## 9. Retry Sampling Policy (`retry.py`, `v0.5.0`)
+
+- `SamplingParams`: immutable sampling parameter bundle (temperature, top-p, seed, etc.) applied across attempts.
+- `RetrySamplingPolicy`: deterministic policy governing sampling parameter progression across bounded retry attempts.
+
+## 10. Strict Tiered Budget Routing (`tiered.py`, `v0.5.0`)
+
+- `TierLaneConfig`: per-tier configuration lane defining allowed profiles and tier-level constraints.
+- `PromptSanitizer` protocol: isolated sanitization hook invoked before dispatching prompts to cloud/external tier lanes (no cross-subpackage import from `agentkit.safety`).
+- `TieredBudgetRouter`: enforces strict per-tier routing over a shared `QuotaLedger`, isolating tier lanes while tracking unified quota usage.

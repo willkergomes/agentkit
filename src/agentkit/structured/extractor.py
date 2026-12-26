@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from .models import ExtractionError
@@ -12,6 +13,11 @@ _FENCE_RE = re.compile(
     r"```(?:json|JSON)?\s*\r?\n(.*?)\r?\n?```",
     re.DOTALL,
 )
+_ANY_FENCE_RE = re.compile(
+    r"```([^\s`]*)[ \t]*\r?\n(.*?)\r?\n?[ \t]*```",
+    re.DOTALL,
+)
+_DEFAULT_LANG_RE = re.compile(r"^[A-Za-z0-9_+-]*$")
 _CLOSED_THINK_RE = re.compile(r"<think\b[^>]*>.*?</think>", re.DOTALL | re.IGNORECASE)
 _UNCLOSED_THINK_RE = re.compile(r"<think\b[^>]*>.*$", re.DOTALL | re.IGNORECASE)
 
@@ -20,6 +26,45 @@ def strip_thinking_blocks(text: str) -> str:
     """Remove closed <think>...</think> blocks and any trailing unclosed <think> block."""
     cleaned = _CLOSED_THINK_RE.sub("", text)
     return _UNCLOSED_THINK_RE.sub("", cleaned)
+
+
+def strip_thinking_and_fences(
+    text: str,
+    *,
+    languages: Sequence[str] | None = None,
+) -> str:
+    """Strip <think> blocks and extract code/text from a matching fenced markdown block."""
+    cleaned = strip_thinking_blocks(text).strip()
+    if not cleaned:
+        return ""
+
+    if languages is None:
+        lang_re = _DEFAULT_LANG_RE
+    elif languages:
+        escaped = "|".join(re.escape(lang) for lang in languages)
+        lang_re = re.compile(rf"^(?:{escaped})?$", re.IGNORECASE)
+    else:
+        lang_re = re.compile(r"^$")
+
+    for match in _ANY_FENCE_RE.finditer(cleaned):
+        if lang_re.fullmatch(match.group(1)):
+            return match.group(2).strip()
+
+    lines = cleaned.splitlines()
+    if lines and lines[0].strip().startswith("```"):
+        lines = lines[1:]
+    if lines and lines[-1].strip() == "```":
+        lines = lines[:-1]
+    return "\n".join(lines).strip()
+
+
+def strip_thinking_and_outer_fences(text: str) -> str:
+    """Strip <think> blocks and ONLY outer markdown fences, preserving inner code blocks."""
+    cleaned = strip_thinking_blocks(text).strip()
+    lines = cleaned.splitlines()
+    if len(lines) >= 2 and lines[0].strip().startswith("```") and lines[-1].strip() == "```":
+        return "\n".join(lines[1:-1]).strip()
+    return cleaned
 
 
 def _strip_bom_and_ws(raw_text: str) -> str:
