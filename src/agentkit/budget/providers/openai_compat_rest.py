@@ -6,7 +6,7 @@ import json
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from ..models import (
@@ -110,6 +110,7 @@ class OpenAICompatibleRESTProvider:
         timeout_sec: float = 120.0,
         user_agent: str = "agentkit-budget/0.3",
         max_inline_media_bytes: int = 4 * 1024 * 1024,
+        fallback_on_response_format_error: bool = False,
         opener: Callable[..., Any] | None = None,
     ) -> None:
         if max_inline_media_bytes <= 0:
@@ -122,6 +123,7 @@ class OpenAICompatibleRESTProvider:
         self._timeout_sec = timeout_sec
         self._user_agent = user_agent
         self._max_inline_media_bytes = max_inline_media_bytes
+        self._fallback_on_response_format_error = fallback_on_response_format_error
         self._opener = opener or urllib.request.urlopen
 
     def build_url(self) -> str:
@@ -178,6 +180,18 @@ class OpenAICompatibleRESTProvider:
             payload["temperature"] = float(meta["temperature"])
         if "max_tokens" in meta and meta["max_tokens"] is not None:
             payload["max_tokens"] = int(meta["max_tokens"])
+        if "cache_prompt" in meta and meta["cache_prompt"] is not None:
+            payload["cache_prompt"] = bool(meta["cache_prompt"])
+        if "seed" in meta and meta["seed"] is not None:
+            payload["seed"] = int(meta["seed"])
+        stop = meta.get("stop")
+        if (
+            stop is not None
+            and isinstance(stop, Sequence)
+            and not isinstance(stop, (str, bytes))
+            and len(stop) > 0
+        ):
+            payload["stop"] = [str(s) for s in stop]
         if "response_format" in meta and isinstance(meta["response_format"], dict):
             payload["response_format"] = dict(meta["response_format"])
         elif meta.get("response_mime_type") == "application/json":
@@ -186,26 +200,47 @@ class OpenAICompatibleRESTProvider:
 
     def invoke(self, profile: AccountProfile, spec: CallSpec) -> ProviderResponse:
         url = self.build_url()
-        body_bytes = json.dumps(self.build_payload(profile, spec)).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=body_bytes,
-            headers=self.build_headers(),
-            method="POST",
-        )
+        payload = self.build_payload(profile, spec)
+        headers = self.build_headers()
         t0 = time.monotonic()
-        try:
-            with self._opener(req, timeout=self._timeout_sec) as resp:
-                resp_headers = dict(resp.headers.items()) if getattr(resp, "headers", None) else {}
-                raw = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            err_body = exc.read().decode("utf-8", errors="replace") if hasattr(exc, "read") else ""
-            err_headers = dict(exc.headers.items()) if getattr(exc, "headers", None) else {}
-            raise ProviderCallError(
-                classify_openai_error(exc.code, err_body, err_headers)
-            ) from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise ProviderCallError(self.classify_error(exc)) from exc
+        retried_without_format = False
+        while True:
+            body_bytes = json.dumps(payload).encode("utf-8")
+            req = urllib.request.Request(
+                url,
+                data=body_bytes,
+                headers=headers,
+                method="POST",
+            )
+            try:
+                with self._opener(req, timeout=self._timeout_sec) as resp:
+                    resp_headers = (
+                        dict(resp.headers.items()) if getattr(resp, "headers", None) else {}
+                    )
+                    raw = json.loads(resp.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as exc:
+                if (
+                    not retried_without_format
+                    and self._fallback_on_response_format_error
+                    and "response_format" in payload
+                    and exc.code in (400, 422)
+                ):
+                    if hasattr(exc, "close"):
+                        exc.close()
+                    payload = dict(payload)
+                    payload.pop("response_format", None)
+                    retried_without_format = True
+                    continue
+                err_body = (
+                    exc.read().decode("utf-8", errors="replace") if hasattr(exc, "read") else ""
+                )
+                err_headers = dict(exc.headers.items()) if getattr(exc, "headers", None) else {}
+                raise ProviderCallError(
+                    classify_openai_error(exc.code, err_body, err_headers)
+                ) from exc
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                raise ProviderCallError(self.classify_error(exc)) from exc
 
         latency_ms = int((time.monotonic() - t0) * 1000)
         return self._parse_response(profile, raw, resp_headers, latency_ms)
@@ -221,6 +256,11 @@ class OpenAICompatibleRESTProvider:
         prompt_tokens = int(usage_meta.get("prompt_tokens") or 0)
         prompt_details = usage_meta.get("prompt_tokens_details") or {}
         cached_tokens = int(prompt_details.get("cached_tokens") or 0)
+        if cached_tokens <= 0:
+            timings = raw.get("timings")
+            if isinstance(timings, Mapping) and timings.get("cache_n") is not None:
+                cached_tokens = int(timings["cache_n"])
+        cached_tokens = max(0, cached_tokens)
         uncached_input = max(0, prompt_tokens - cached_tokens)
 
         completion_tokens = int(usage_meta.get("completion_tokens") or 0)

@@ -247,3 +247,184 @@ def test_build_payload_inline_base64_and_size_limit() -> None:
                 media_items=(MediaItem(kind="image", inline_b64=base64.b64encode(b"x" * 32).decode("ascii")),),
             ),
         )
+
+
+def test_build_payload_cache_prompt_seed_stop_metadata() -> None:
+    provider = OpenAICompatibleRESTProvider(api_key=None)
+    spec = CallSpec(
+        task_type="code",
+        prompt_text="fix",
+        metadata={
+            "cache_prompt": True,
+            "seed": 42,
+            "stop": ("END", "###"),
+        },
+    )
+    payload = provider.build_payload(_profile(), spec)
+    assert payload["cache_prompt"] is True
+    assert payload["seed"] == 42
+    assert payload["stop"] == ["END", "###"]
+
+    # None, empty sequence, and str/bytes stop values are ignored.
+    spec_ignored = CallSpec(
+        task_type="code",
+        prompt_text="fix",
+        metadata={"cache_prompt": None, "seed": None, "stop": "NOT_A_SEQ"},
+    )
+    payload_ignored = provider.build_payload(_profile(), spec_ignored)
+    assert "cache_prompt" not in payload_ignored
+    assert "seed" not in payload_ignored
+    assert "stop" not in payload_ignored
+
+    payload_empty_stop = provider.build_payload(
+        _profile(), CallSpec(task_type="code", prompt_text="fix", metadata={"stop": []})
+    )
+    assert "stop" not in payload_empty_stop
+
+
+def test_parse_response_timings_cache_n_fallback() -> None:
+    def opener_timings(req: urllib.request.Request, timeout: float = 0.0) -> _FakeHTTPResponse:
+        return _FakeHTTPResponse(
+            body={
+                "choices": [{"message": {"content": "ok"}}],
+                "usage": {"prompt_tokens": 500, "completion_tokens": 20},
+                "timings": {"cache_n": 350},
+            }
+        )
+
+    resp = OpenAICompatibleRESTProvider(opener=opener_timings).invoke(
+        _profile(), CallSpec(task_type="qa", prompt_text="hi")
+    )
+    assert resp.usage.cached_input_tokens == 350
+    assert resp.usage.input_tokens == 150
+
+    # Negative cache_n clamps to 0; non-zero prompt_tokens_details.cached_tokens takes precedence.
+    def opener_negative(req: urllib.request.Request, timeout: float = 0.0) -> _FakeHTTPResponse:
+        return _FakeHTTPResponse(
+            body={
+                "choices": [{"message": {"content": "ok"}}],
+                "usage": {
+                    "prompt_tokens": 100,
+                    "completion_tokens": 10,
+                    "prompt_tokens_details": {"cached_tokens": 0},
+                },
+                "timings": {"cache_n": -5},
+            }
+        )
+
+    resp_neg = OpenAICompatibleRESTProvider(opener=opener_negative).invoke(
+        _profile(), CallSpec(task_type="qa", prompt_text="hi")
+    )
+    assert resp_neg.usage.cached_input_tokens == 0
+    assert resp_neg.usage.input_tokens == 100
+
+    def opener_precedence(req: urllib.request.Request, timeout: float = 0.0) -> _FakeHTTPResponse:
+        return _FakeHTTPResponse(
+            body={
+                "choices": [{"message": {"content": "ok"}}],
+                "usage": {
+                    "prompt_tokens": 200,
+                    "completion_tokens": 10,
+                    "prompt_tokens_details": {"cached_tokens": 80},
+                },
+                "timings": {"cache_n": 150},
+            }
+        )
+
+    resp_prec = OpenAICompatibleRESTProvider(opener=opener_precedence).invoke(
+        _profile(), CallSpec(task_type="qa", prompt_text="hi")
+    )
+    assert resp_prec.usage.cached_input_tokens == 80
+    assert resp_prec.usage.input_tokens == 120
+
+
+@pytest.mark.parametrize("status_code", [400, 422])
+def test_fallback_on_response_format_error_retries_once_on_400_and_422(status_code: int) -> None:
+    payloads: list[dict[str, Any]] = []
+
+    def opener(req: urllib.request.Request, timeout: float = 0.0) -> _FakeHTTPResponse:
+        body = json.loads(req.data.decode("utf-8")) if req.data else {}
+        payloads.append(body)
+        if len(payloads) == 1:
+            raise urllib.error.HTTPError(
+                req.full_url,
+                status_code,
+                "Format Unsupported",
+                Message(),
+                io.BytesIO(b'{"error":{"message":"response_format not supported"}}'),
+            )
+        return _FakeHTTPResponse(
+            body={
+                "choices": [{"message": {"content": '{"ok": true}'}}],
+                "usage": {"prompt_tokens": 20, "completion_tokens": 5},
+            }
+        )
+
+    provider = OpenAICompatibleRESTProvider(
+        fallback_on_response_format_error=True, opener=opener
+    )
+    resp = provider.invoke(
+        _profile(),
+        CallSpec(
+            task_type="extract",
+            prompt_text="go",
+            metadata={"response_format": {"type": "json_schema"}},
+        ),
+    )
+    assert resp.text == '{"ok": true}'
+    assert len(payloads) == 2
+    assert "response_format" in payloads[0]
+    assert "response_format" not in payloads[1]
+
+
+def test_fallback_on_response_format_error_disabled_and_retry_failure() -> None:
+    attempts = 0
+
+    def always_400(req: urllib.request.Request, timeout: float = 0.0) -> Any:
+        nonlocal attempts
+        attempts += 1
+        raise urllib.error.HTTPError(
+            req.full_url,
+            400,
+            "Bad Request",
+            Message(),
+            io.BytesIO(b'{"error":{"message":"still bad"}}'),
+        )
+
+    spec = CallSpec(
+        task_type="extract",
+        prompt_text="go",
+        metadata={"response_format": {"type": "json_object"}},
+    )
+
+    # Disabled by default -> no retry (1 attempt).
+    with pytest.raises(ProviderCallError) as exc_disabled:
+        OpenAICompatibleRESTProvider(opener=always_400).invoke(_profile(), spec)
+    assert exc_disabled.value.error.kind == ErrorKind.INVALID_REQUEST
+    assert attempts == 1
+
+    # Enabled -> exactly 1 retry (2 total attempts), then raises ProviderCallError.
+    attempts = 0
+    with pytest.raises(ProviderCallError) as exc_retry:
+        OpenAICompatibleRESTProvider(
+            fallback_on_response_format_error=True, opener=always_400
+        ).invoke(_profile(), spec)
+    assert exc_retry.value.error.kind == ErrorKind.INVALID_REQUEST
+    assert attempts == 2
+
+    # Non-400/422 status does NOT retry even when enabled.
+    attempts = 0
+
+    def always_500(req: urllib.request.Request, timeout: float = 0.0) -> Any:
+        nonlocal attempts
+        attempts += 1
+        raise urllib.error.HTTPError(
+            req.full_url, 500, "Server Error", Message(), io.BytesIO(b'{"error":{"message":"err"}}')
+        )
+
+    with pytest.raises(ProviderCallError) as exc_500:
+        OpenAICompatibleRESTProvider(
+            fallback_on_response_format_error=True, opener=always_500
+        ).invoke(_profile(), spec)
+    assert exc_500.value.error.kind == ErrorKind.PROVIDER_5XX
+    assert attempts == 1

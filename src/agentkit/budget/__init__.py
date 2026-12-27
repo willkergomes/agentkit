@@ -46,6 +46,7 @@ from .models import (
     compute_cost_usd,
 )
 from .protocols import ActorQuotaStore, LLMProvider, QuotaLedger, TokenEstimator
+from .retry import RetrySamplingPolicy, SamplingParams
 from .router import BudgetRouter, RouterConfig
 from .timeout_executor import TimeoutExecutor, TimeoutResult
 
@@ -81,11 +82,13 @@ __all__ = [
     "QuotaLedger",
     "RateLimitPolicy",
     "RateLimitSnapshot",
+    "RetrySamplingPolicy",
     "RouterConfig",
     "RoutingAction",
     "RoutingDecision",
     "SQLiteActorQuotaStore",
     "SQLiteQuotaLedger",
+    "SamplingParams",
     "ThinkingLevel",
     "Tier",
     "TimeoutExecutor",
