@@ -147,3 +147,41 @@ def test_vendor_single_module_safety_standalone(tmp_path: Path) -> None:
     )
     assert res.returncode == 0, res.stderr
     assert "SAFETY_ISOLATED_OK" in res.stdout
+
+
+def test_vendor_v050_budget_safety_structured_standalone(tmp_path: Path) -> None:
+    dest = tmp_path / "out_v050"
+    manifest = vendor_modules(dest, ["budget", "safety", "structured"])
+    assert manifest["modules"] == ["budget", "safety", "structured"]
+    assert manifest["version"] == "0.5.0"
+
+    res = _run_isolated_python(
+        (
+            f"import sys; sys.path.insert(0, {str(dest)!r}); "
+            "from agentkit.budget import RetrySamplingPolicy, TieredBudgetRouter; "
+            "from agentkit.budget.providers import LlamaServerClient; "
+            "from agentkit.safety import CodeAndEnvRedactor, sanitize_for_cloud; "
+            "from agentkit.structured import ("
+            "    strip_thinking_and_fences, strip_thinking_and_outer_fences"
+            "); "
+            "assert LlamaServerClient is not None\n"
+            "assert RetrySamplingPolicy is not None\n"
+            "assert TieredBudgetRouter is not None\n"
+            "assert CodeAndEnvRedactor is not None\n"
+            "assert sanitize_for_cloud('API_KEY=demo_secret').redactions_count == 1\n"
+            "assert strip_thinking_and_fences('<think>x</think>```py\\nprint(1)\\n```') == 'print(1)'\n"
+            "assert '```inner' in strip_thinking_and_outer_fences("
+            "    '<think>x</think>```md\\n```inner\\nhi\\n```\\n```'"
+            ")\n"
+            "for absent in ('agentkit.batch', 'agentkit.media', 'agentkit.evals'):\n"
+            "    try:\n"
+            "        __import__(absent)\n"
+            "        raise AssertionError(f'{absent} should not exist')\n"
+            "    except ModuleNotFoundError:\n"
+            "        pass\n"
+            "print('V050_VENDOR_OK')\n"
+        ),
+        pythonpath=dest,
+    )
+    assert res.returncode == 0, res.stderr
+    assert "V050_VENDOR_OK" in res.stdout

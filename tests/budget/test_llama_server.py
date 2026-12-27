@@ -550,3 +550,108 @@ def test_helper_edge_cases() -> None:
     assert llama_mod._to_int(False) is None
     assert llama_mod._to_float("not-a-float") is None
     assert llama_mod._to_float(True) is None
+
+
+@pytest.mark.parametrize(
+    ("base_url", "expected_base", "expected_origin"),
+    [
+        ("http://127.0.0.1:8080/v1", "http://127.0.0.1:8080/v1", "http://127.0.0.1:8080"),
+        ("http://127.0.0.1:8080/v1/", "http://127.0.0.1:8080/v1", "http://127.0.0.1:8080"),
+        ("http://127.0.0.1:8080", "http://127.0.0.1:8080", "http://127.0.0.1:8080"),
+        ("http://127.0.0.1:8080/", "http://127.0.0.1:8080", "http://127.0.0.1:8080"),
+        ("https://llama.local:8443/api/v1///", "https://llama.local:8443/api/v1", "https://llama.local:8443"),
+    ],
+)
+def test_base_url_variants_resolve_origin_and_never_leak_api_key(
+    base_url: str,
+    expected_base: str,
+    expected_origin: str,
+) -> None:
+    secret = "sk-local-super-secret-999"
+    transport = _FakeTransport(lambda *_: _json_resp(200, {"choices": [{"message": {"content": "ok"}}]}))
+    client = LlamaServerClient(base_url=base_url, api_key=secret, http_client=transport)
+    assert client.base_url == expected_base
+    assert client.origin == expected_origin
+
+    client.check_health()
+    client.get_props()
+    client.count_tokens("hi")
+    client.infill("a", "b")
+    client.chat("sys", "user")
+
+    assert transport.calls[0]["url"] == f"{expected_base}/models"
+    assert transport.calls[1]["url"] == f"{expected_origin}/props"
+    assert transport.calls[2]["url"] == f"{expected_origin}/tokenize"
+    assert transport.calls[3]["url"] == f"{expected_origin}/infill"
+    assert transport.calls[4]["url"] == f"{expected_base}/chat/completions"
+    for call in transport.calls:
+        assert secret not in call["url"]
+        assert call["headers"]["Authorization"] == f"Bearer {secret}"
+
+
+def test_api_key_redacted_from_error_bodies_and_transport_exceptions() -> None:
+    secret = "sk-echoed-secret-token"
+    padded_secret = f" {secret} "
+
+    http_401 = _FakeTransport(
+        lambda *_: HttpResponse(
+            status_code=401,
+            body=f'{{"error":"invalid token Bearer {secret}"}}'.encode(),
+        )
+    )
+    client_401 = LlamaServerClient(api_key=padded_secret, http_client=http_401)
+    r_chat = client_401.chat("sys", "user")
+    r_infill = client_401.infill("pre", "suf")
+    assert r_chat.ok is False and r_chat.error is not None
+    assert secret not in r_chat.error
+    assert "[REDACTED]" in r_chat.error
+    assert r_infill.ok is False and r_infill.error is not None
+    assert secret not in r_infill.error
+    assert "[REDACTED]" in r_infill.error
+
+    def boom_exc(*_args: Any) -> HttpResponse:
+        raise RuntimeError(f"upstream failed with Authorization: Bearer {secret}")
+
+    client_exc = LlamaServerClient(api_key=secret, http_client=_FakeTransport(boom_exc))
+    r_exc = client_exc.chat("sys", "user")
+    assert r_exc.ok is False and r_exc.error is not None
+    assert secret not in r_exc.error
+    assert "[REDACTED]" in r_exc.error
+
+
+@pytest.mark.parametrize(
+    "bad_response",
+    [
+        HttpResponse(status_code=200, body=b""),
+        HttpResponse(status_code=200, body=b"\xff\xfe"),
+        HttpResponse(status_code=200, body=b'"just-a-string"'),
+        HttpResponse(status_code=200, body=b"123"),
+        HttpResponse(status_code=200, body=b"null"),
+        HttpResponse(status_code=200, body=b'["list-not-dict"]'),
+    ],
+)
+def test_chat_and_infill_never_raise_on_malformed_empty_or_non_dict_json(
+    bad_response: HttpResponse,
+) -> None:
+    client = LlamaServerClient(http_client=_FakeTransport(lambda *_: bad_response))
+    r_chat = client.chat("sys", "user")
+    r_infill = client.infill("pre", "suf")
+    assert r_chat.ok is False and r_chat.error is not None
+    assert r_infill.ok is False and r_infill.error is not None
+
+
+def test_chat_handles_malformed_nested_payload_fields() -> None:
+    weird = _json_resp(
+        200,
+        {
+            "choices": [{"message": None}],
+            "usage": "not-a-dict",
+            "timings": ["not-a-dict"],
+        },
+    )
+    res = LlamaServerClient(http_client=_FakeTransport(lambda *_: weird)).chat("s", "u")
+    assert res.ok is True
+    assert res.text == ""
+    assert res.input_tokens == 0
+    assert res.output_tokens == 0
+    assert res.cached_input_tokens == 0

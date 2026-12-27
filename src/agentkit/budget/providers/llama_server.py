@@ -265,8 +265,18 @@ class LlamaServerClient:
             headers["Authorization"] = f"Bearer {self._api_key}"
         return headers
 
+    def _redact_secret(self, message: str) -> str:
+        if self._api_key and self._api_key.strip():
+            message = message.replace(self._api_key, "[REDACTED]")
+            key = self._api_key.strip()
+            if key != self._api_key:
+                message = message.replace(key, "[REDACTED]")
+        return message
+
     def _fail(self, latency_ms: int, error: str) -> LlmInvocationResult:
-        return LlmInvocationResult(False, "", self.model, latency_ms=latency_ms, error=error)
+        return LlmInvocationResult(
+            False, "", self.model, latency_ms=latency_ms, error=self._redact_secret(error)
+        )
 
     def _safe_request(
         self, method: str, url: str, *, json_body: Mapping[str, Any] | None = None,

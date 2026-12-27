@@ -15,7 +15,7 @@ Implementation agent executing well-scoped waves in `agentkit`.
 2. Run `.\.venv\Scripts\pytest --cov=agentkit --cov-fail-under=90` (includes AST governance in `tests/test_architecture_health.py`).
 3. Run `.\.venv\Scripts\mypy src/agentkit tools/vendor.py examples/simulate_routing.py`.
 4. Run `.\.venv\Scripts\ruff check src/agentkit tests tools examples`.
-5. Run a wheel `--no-deps` smoke check when Python modules or exports change.
+5. Run a wheel `--no-deps` smoke check when Python modules or exports change (use a standard PEP 517 wheel build, e.g. `pip wheel . --no-deps`, not `--no-build-isolation` when `wheel` is not installed in `.venv`).
 6. Update `docs/SYNC_CONTEXT.md` when a wave finishes.
 7. Create **1 atomic English Conventional Commit per wave** (never `git push` or create Git tags unless explicitly instructed).
 
