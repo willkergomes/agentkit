@@ -101,6 +101,23 @@ class _FakeDuckClient:
         return self._post_fn(url, json)  # type: ignore[no-any-return]
 
 
+class _FakeHttpxClient(_FakeDuckClient):
+    """httpx.Client-shaped fake exposing .request(method, url, *, json=...) plus .get()/.post()."""
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        json: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        timeout: float = 30.0,
+    ) -> _FakeDuckResponse:
+        if method.upper() == "GET":
+            return self.get(url, headers=headers, timeout=timeout)
+        return self.post(url, json=json, headers=headers, timeout=timeout)
+
+
 class _FakeUrllibResp:
     def __init__(self, status: int, payload: bytes, headers: dict[str, str] | None = None) -> None:
         self.status = status
@@ -655,3 +672,95 @@ def test_chat_handles_malformed_nested_payload_fields() -> None:
     assert res.input_tokens == 0
     assert res.output_tokens == 0
     assert res.cached_input_tokens == 0
+
+
+def test_httpx_shaped_client_with_request_method_and_with_sampling() -> None:
+    def get_fn(url: str) -> _FakeDuckResponse:
+        if url.endswith("/models"):
+            return _FakeDuckResponse(200, content=b'{"data": []}')
+        if url.endswith("/props"):
+            return _FakeDuckResponse(200, content=b'{"n_ctx": 4096, "total_slots": 2, "model_path": "qwen.gguf"}')
+        if url.endswith("/slots"):
+            return _FakeDuckResponse(
+                200,
+                content=json.dumps([{"id": 0, "state": "idle", "n_ctx": 4096, "cache_n": 128}]).encode("utf-8"),
+            )
+        return _FakeDuckResponse(404, content=b"not found")
+
+    def post_fn(url: str, payload: dict[str, Any] | None) -> _FakeDuckResponse:
+        if url.endswith("/tokenize"):
+            return _FakeDuckResponse(200, content=b'{"tokens": [1, 2, 3]}')
+        if url.endswith("/infill"):
+            return _FakeDuckResponse(
+                200,
+                content=json.dumps({"content": "return 1", "timings": {"prompt_n": 10, "predicted_n": 2}}).encode("utf-8"),
+            )
+        if url.endswith("/chat/completions"):
+            temp = (payload or {}).get("temperature")
+            return _FakeDuckResponse(
+                200,
+                content=json.dumps({"choices": [{"message": {"content": f"temp={temp}"}}]}).encode("utf-8"),
+            )
+        return _FakeDuckResponse(404, content=b"not found")
+
+    fake_httpx = _FakeHttpxClient(get_fn=get_fn, post_fn=post_fn)
+    # Proves isinstance(..., HttpTransport) alone would falsely match httpx.Client:
+    assert isinstance(fake_httpx, HttpTransport)
+    assert llama_mod._is_native_transport(fake_httpx) is False
+    with pytest.raises(TypeError):
+        fake_httpx.request("GET", "http://127.0.0.1:8080/health", json_body=None)  # type: ignore[call-arg]
+
+    client = LlamaServerClient(http_client=fake_httpx, api_key="k-httpx")
+    assert client.check_health() is True
+    assert client.get_props() == ServerProps(n_ctx=4096, total_slots=2, model_path="qwen.gguf")
+    assert client.count_tokens("hello") == 3
+    telem = client.get_live_telemetry()
+    assert telem.online is True and telem.kv_cached_tokens == 128
+    infill_res = client.infill("def f():\n    ", "\n")
+    assert infill_res.ok is True and infill_res.text == "return 1"
+    chat_res = client.chat("sys", "hi")
+    assert chat_res.ok is True and chat_res.text == "temp=0.1"
+
+    cloned = client.with_sampling(SamplingParams(temperature=0.25, seed=99))
+    cloned_res = cloned.chat("sys", "hi")
+    assert cloned_res.ok is True and cloned_res.text == "temp=0.25"
+    assert fake_httpx.calls[-1]["json"]["seed"] == 99
+    assert fake_httpx.calls[-1]["headers"]["Authorization"] == "Bearer k-httpx"
+
+
+def test_is_native_transport_edge_cases(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _NonCallableReq:
+        request = "not-callable"
+
+    assert llama_mod._is_native_transport(_NonCallableReq()) is False
+    assert llama_mod._is_native_transport(object()) is False
+
+    def _boom_sig(_obj: Any) -> Any:
+        raise ValueError("no signature")
+
+    monkeypatch.setattr(llama_mod.inspect, "signature", _boom_sig)
+    assert llama_mod._is_native_transport(_FakeTransport(lambda *_: _json_resp(200, {}))) is False
+
+
+def test_safe_request_exception_class_prefix_and_redaction() -> None:
+    class ReadTimeout(Exception):
+        pass
+
+    class ConnectError(Exception):
+        pass
+
+    responses: list[Exception] = [
+        ReadTimeout("timed out"),
+        ConnectError("refused for secret-key"),
+        ReadTimeout(""),
+        ConnectError("ConnectError: already prefixed"),
+    ]
+
+    def fail_post(_url: str, _payload: Any) -> _FakeDuckResponse:
+        raise responses.pop(0)
+
+    client = LlamaServerClient(http_client=_FakeHttpxClient(post_fn=fail_post), api_key="secret-key")
+    assert client.chat("s", "u").error == "ReadTimeout: timed out"
+    assert client.chat("s", "u").error == "ConnectError: refused for [REDACTED]"
+    assert client.chat("s", "u").error == "ReadTimeout"
+    assert client.chat("s", "u").error == "ConnectError: already prefixed"

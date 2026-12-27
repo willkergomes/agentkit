@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+import agentkit
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -153,7 +155,7 @@ def test_vendor_v050_budget_safety_structured_standalone(tmp_path: Path) -> None
     dest = tmp_path / "out_v050"
     manifest = vendor_modules(dest, ["budget", "safety", "structured"])
     assert manifest["modules"] == ["budget", "safety", "structured"]
-    assert manifest["version"] == "0.5.0"
+    assert manifest["version"] == agentkit.__version__
 
     res = _run_isolated_python(
         (

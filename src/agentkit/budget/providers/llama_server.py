@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import time
 import urllib.error
@@ -140,6 +141,16 @@ def _resolve_tps(timings: Mapping[str, Any], out_tok: int, latency_ms: int) -> f
     return tps if tps is not None and tps > 0.0 else None
 
 
+def _is_native_transport(client: Any) -> bool:
+    req = getattr(client, "request", None)
+    if not callable(req):
+        return False
+    try:
+        return "json_body" in inspect.signature(req).parameters
+    except (TypeError, ValueError):
+        return False
+
+
 class _UrllibTransport:
     """Default stdlib ``urllib.request`` implementation of :class:`HttpTransport`."""
 
@@ -252,7 +263,7 @@ class LlamaServerClient:
         self._http_client = http_client
         self._transport: HttpTransport = (
             _UrllibTransport() if http_client is None
-            else (http_client if isinstance(http_client, HttpTransport)
+            else (http_client if _is_native_transport(http_client)
                   else _DuckClientTransport(http_client))
         )
         self.default_temperature = default_temperature
@@ -287,7 +298,10 @@ class LlamaServerClient:
                 method, url, json_body=json_body, headers=headers, timeout=timeout
             )
         except Exception as exc:
-            raise OSError(str(exc) or exc.__class__.__name__) from exc
+            msg = str(exc).strip()
+            cls_name = exc.__class__.__name__
+            detail = f"{cls_name}: {msg}" if msg and not msg.startswith(cls_name) else (msg or cls_name)
+            raise OSError(detail) from exc
 
     def _get_json(self, url: str, timeout: float) -> Any:
         try:
