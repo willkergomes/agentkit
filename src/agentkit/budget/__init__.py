@@ -48,6 +48,13 @@ from .models import (
 from .protocols import ActorQuotaStore, LLMProvider, QuotaLedger, TokenEstimator
 from .retry import RetrySamplingPolicy, SamplingParams
 from .router import BudgetRouter, RouterConfig
+from .tiered import (
+    PromptSanitizer,
+    SanitizationDecision,
+    TieredBudgetRouter,
+    TieredCallResult,
+    TierLaneConfig,
+)
 from .timeout_executor import TimeoutExecutor, TimeoutResult
 
 __all__ = [
@@ -76,6 +83,7 @@ __all__ = [
     "MediaKind",
     "Modality",
     "PlanRegistry",
+    "PromptSanitizer",
     "ProviderCallError",
     "ProviderError",
     "ProviderResponse",
@@ -89,8 +97,12 @@ __all__ = [
     "SQLiteActorQuotaStore",
     "SQLiteQuotaLedger",
     "SamplingParams",
+    "SanitizationDecision",
     "ThinkingLevel",
     "Tier",
+    "TierLaneConfig",
+    "TieredBudgetRouter",
+    "TieredCallResult",
     "TimeoutExecutor",
     "TimeoutResult",
     "TokenEstimate",

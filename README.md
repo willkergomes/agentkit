@@ -10,12 +10,20 @@ Core modules have **zero mandatory third-party runtime dependencies** (Python 3.
 
 | Subpackage | Status | Responsibility |
 | --- | --- | --- |
-| `agentkit.budget` | **Wave 1 + v0.4.0 (Implemented)** | Pre-flight token estimation, SQLite WAL quota ledger (`quota_group_id`), `ActorQuotaGuard` (`PlanRegistry`, `GuardedBudgetRouter`), circuit breaker, Gemini & OpenAI-compat REST adapters (inline base64), `TimeoutExecutor` |
-| `agentkit.structured` | **Wave 2A + v0.4.0 (Implemented)** | `extract_json` (`<think>` stripping), `PipeTableSerializer`, zero-token immutable normalizers, `DefaultPayloadMerger` (`protected_keys`), `StructuredPipeline`, `ConversationalDraftEngine`, optional `PydanticVerifier` |
+| `agentkit.budget` | **Wave 1 + v0.5.0 (Implemented)** | Pre-flight token estimation, SQLite WAL quota ledger (`quota_group_id`), `ActorQuotaGuard` (`PlanRegistry`, `GuardedBudgetRouter`), `TieredBudgetRouter`, `RetrySamplingPolicy`, circuit breaker, Gemini, OpenAI-compat & `LlamaServerClient` adapters, `TimeoutExecutor` |
+| `agentkit.structured` | **Wave 2A + v0.5.0 (Implemented)** | `extract_json` / `strip_thinking_and_fences`, `PipeTableSerializer`, zero-token immutable normalizers, `DefaultPayloadMerger` (`protected_keys`), `StructuredPipeline`, `ConversationalDraftEngine`, optional `PydanticVerifier` |
 | `agentkit.batch` | **Wave 2B (Implemented)** | `RunFingerprint`, `BatchRunner` (`cache_key` grouping, original order preserved), `SQLiteCheckpointStore` WAL, `FlightRecorder`, atomic `FileTraceStore` & `RingBufferJsonlTraceStore` |
 | `agentkit.media` | **Wave 2C (Implemented)** | Streaming SHA-256 discovery, `MediaPreIndexer`, `SQLiteMediaCacheStore` WAL, `AtomicJsonMediaCacheStore`, `prune_directory_lru` |
 | `agentkit.evals` | **Wave 3 (Implemented)** | `DualLayerEvaluator` (L1 deterministic + L2 degradable judge), event-sourced `UsageReportBuilder` (peak 60s RPM/TPM & mock filter), Markdown report renderers |
-| `agentkit.safety` | **Wave 6B (Implemented)** | 0-token `InputGuard` (size/spam/EN+PT-BR injection + XML fence escaping) and checksum-validated PII/secret redactors (CPF, CNPJ, Luhn card, email, phone, tokens) |
+| `agentkit.safety` | **Wave 6B + v0.5.0 (Implemented)** | 0-token `InputGuard` (size/spam/EN+PT-BR injection + XML fence escaping), checksum-validated PII/secret redactors, and `CodeAndEnvRedactor` (`sanitize_for_cloud`) |
+
+## What's New in `v0.5.0`
+
+- **`LlamaServerClient` (`agentkit.budget`)**: stdlib-first `llama.cpp` server client (`/health`, `/models`, `/props`, `/tokenize`, `/slots`, `/infill`, `chat()`) with duck-typed `HttpTransport` (`urllib` default, `httpx.Client` compatible) and KV-cache telemetry.
+- **`RetrySamplingPolicy` (`agentkit.budget`)**: deterministic `SamplingParams` temperature/seed progression across bounded retry attempts.
+- **`TieredBudgetRouter` (`agentkit.budget`)**: strict per-tier routing (`TierLaneConfig`) over a shared `QuotaLedger` with fail-closed `PromptSanitizer` gate.
+- **`CodeAndEnvRedactor` (`agentkit.safety`)**: `sanitize_for_cloud` code/env secret and path redaction for cloud escalation.
+- **`strip_thinking_and_fences` (`agentkit.structured`)**: clean `<think>` block and markdown code fence stripping (`strip_thinking_and_outer_fences`).
 
 ## How Applications Compose `agentkit`
 

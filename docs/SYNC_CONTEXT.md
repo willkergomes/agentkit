@@ -2,7 +2,7 @@
 
 ## Current State
 
-- **Version**: `v0.4.0` (Python 3.11+, stdlib-first core with zero mandatory third-party runtime dependencies).
+- **Version**: `v0.5.0` (Python 3.11+, stdlib-first core with zero mandatory third-party runtime dependencies).
 - **Subpackages (6, strictly isolated)**: `budget`, `structured`, `safety`, `batch`, `media`, `evals`.
 - **Verification Baseline**: offline `pytest` (`--cov=agentkit --cov-fail-under=90`, including AST governance in `tests/test_architecture_health.py`), `mypy --strict`, `ruff check`, and CI wheel `--no-deps` smoke check.
 
@@ -30,3 +30,4 @@
 - [x] **Wave 07 — Spec-Oriented Docs, `specs/`, `SYNC_CONTEXT`, & OSS Governance**: `specs/000`–`004`, `docs/SYNC_CONTEXT.md`, `docs/ARCHITECTURE_DECISIONS.md`, `.agents/` & `AGENTS.md` alignment, `LICENSE`, `CITATION.cff`
 - [x] **Wave 08A — `v0.5.0` Specs, `agentkit.safety.code`, & Fence Strippers**: updated `specs/001`–`003`, added `CodeAndEnvRedactor` / `sanitize_for_cloud` (`safety/code.py`), and `strip_thinking_and_fences` / `strip_thinking_and_outer_fences` (`structured/extractor.py`)
 - [x] **Wave 08B — `LlamaServerClient`, `RetrySamplingPolicy`, & OpenAI-Compat Enhancements**: added `retry.py`, stdlib-first `providers/llama_server.py` (`HttpResponse`/`HttpTransport` with duck-typed `httpx.Client` & default `urllib` support), and `cache_prompt`/`seed`/`stop`, `timings.cache_n` fallback, and single 400/422 `response_format` retry in `OpenAICompatibleRESTProvider`
+- [x] **Wave 08C — `TieredBudgetRouter` + `v0.5.0` Bump & Docs Sync**: added `budget/tiered.py` (`TieredBudgetRouter`, `TierLaneConfig`, `PromptSanitizer`, `SanitizationDecision`, `TieredCallResult`) with strict per-tier isolation over shared `QuotaLedger` and fail-closed sanitization, and bumped `agentkit` to `v0.5.0`

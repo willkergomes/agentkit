@@ -1,6 +1,6 @@
 # Spec 000 — Architecture, Module Topology & Governance
 
-**Baseline**: `agentkit v0.4.0` (`pyproject.toml` and `agentkit.__version__`)
+**Baseline**: `agentkit v0.5.0` (`pyproject.toml` and `agentkit.__version__`)
 
 ## 1. Subpackage Topology (6 Isolated Subpackages)
 
