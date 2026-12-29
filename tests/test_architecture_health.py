@@ -11,7 +11,15 @@ import agentkit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC_ROOT = REPO_ROOT / "src" / "agentkit"
-SUBPACKAGES: tuple[str, ...] = ("budget", "structured", "batch", "media", "evals", "safety")
+SUBPACKAGES: tuple[str, ...] = (
+    "budget",
+    "structured",
+    "batch",
+    "media",
+    "evals",
+    "safety",
+    "prompts",
+)
 ALLOWED_OPTIONAL_IMPORTS: frozenset[str] = frozenset({"tiktoken", "pydantic", "tzdata"})
 EXPLICIT_LINE_CAPS: dict[str, int] = {"src/agentkit/budget/ledger.py": 820}
 DEFAULT_LINE_CAP = 500
@@ -190,6 +198,7 @@ def test_version_consistency_and_governance_docs() -> None:
         REPO_ROOT / "specs" / "002-structured-spec.md",
         REPO_ROOT / "specs" / "003-safety-spec.md",
         REPO_ROOT / "specs" / "004-batch-media-evals-spec.md",
+        REPO_ROOT / "specs" / "005-prompts-spec.md",
     )
     for doc in required_docs:
         assert doc.is_file() and doc.read_text(encoding="utf-8").strip(), (

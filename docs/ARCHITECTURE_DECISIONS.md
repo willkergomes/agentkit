@@ -46,3 +46,14 @@ This log preserves the locked architectural decisions governing `agentkit`. Live
   - **Executable module specs**: `specs/000`–`specs/004` (verified against `src/agentkit/`).
   - **Historical & prompt archive (Cold)**: `docs/lessons_and_roadmap.md` and `.agents/prompts/wave-XX-<name>.md`.
 - **Consequences**: Both orchestrator and executor agents load minimal Hot context first, validate changes against `specs/*.md`, archive every wave prompt deterministically, and keep `docs/SYNC_CONTEXT.md` concise and drift-free.
+
+## ADR-007 — Prefix-Cache-Stable Persona & Skill Compilation
+
+- **Status**: Accepted (2026-12-29)
+- **Context**: Naively injecting all skills into every system prompt wastes input tokens, while dynamically reordering active skills or mixing per-turn context into the top of the prompt invalidates LLM provider KV/prefix caches (`cache_n` / prompt caching).
+- **Decision**: Introduce `agentkit.prompts` as an isolated 7th stdlib-only subpackage compiling requests into 3 strict layers:
+  - **Layer 1 (`static_prefix`)**: persona role/preamble, optional output contract, canonically ordered active skills (`(0 if default else 1, priority, skill_id)`), and optional unselected allowed-skill index. Cached in `LRUPromptPrefixCache` keyed by persona/skill identity and versions.
+  - **Layer 2 (`context_blocks`)**: sorted dynamic context sections with `string.Template.safe_substitute` appended strictly after `static_prefix`.
+  - **Layer 3 (`user_text`)**: templated per-turn user message.
+  - Default routing (`RuleBasedSkillRouter`) runs deterministically at 0 tokens under strict `allowed_skills`, `max_skills`, and `max_skill_tokens` budgets.
+- **Consequences**: Maximizes provider prefix-cache hit rates and keeps skill selection deterministic across runs and candidate orderings, while leaving semantic/embedding routers pluggable behind the PEP 544 `SkillRouter` protocol.

@@ -1,6 +1,6 @@
 # Roadmap (Future Backlog `v0.5.0+`)
 
-> **Live Status & ADRs**: Live wave completion status lives in [SYNC_CONTEXT.md](SYNC_CONTEXT.md). Locked architecture decision records (`ADR-001`–`ADR-006`) live in [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md).
+> **Live Status & ADRs**: Live wave completion status lives in [SYNC_CONTEXT.md](SYNC_CONTEXT.md). Locked architecture decision records (`ADR-001`–`ADR-007`) live in [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md).
 
 This document tracks forward-looking candidate evolutions and trade-offs for `v0.5.0+`.
 
@@ -27,3 +27,12 @@ This document tracks forward-looking candidate evolutions and trade-offs for `v0
 | 5 | **Token calibration drift alerts** | Flags when `input_ratio_ewma` shifts beyond threshold (e.g. after tokenizer/model update) | Minor callback/hook API surface on `BudgetRouter` | v0.5.x |
 | 6 | **Distributed `QuotaLedger` backend** (Postgres / Redis) | Multi-pod / multi-host admission control sharing global quotas | External runtime dependency (strictly an optional extra) | v0.6.0+ |
 | 7 | **Async provider/router wrapper** (`httpx` extra) | High-concurrency non-blocking I/O | Dual sync/async surface area to keep in parity | v0.6.0+ |
+
+## Candidate Evolutions — `agentkit.prompts` (`v0.6.x+`)
+
+| # | Evolution | Benefit | Trade-Off / Cost | Target |
+| --- | --- | --- | --- | --- |
+| 1 | **Optional semantic/embedding `SkillRouter`** | Higher recall on paraphrased user intents beyond rule/tag/keyword matching | Requires optional embedding client/extra behind `SkillRouter` protocol | v0.6.x+ |
+| 2 | **Skill-usage telemetry hooks** | Feeds selection hit/miss & token-savings metrics into `agentkit.evals` via host glue | Caller wires event sink to preserve horizontal isolation | v0.6.x+ |
+| 3 | **Hierarchical persona inheritance** | Composes shared org preamble/contracts with role-specific overrides cleanly | Must keep cache-key canonicalization transparent | v0.6.x+ |
+| 4 | **Persistent disk/SQLite `PromptPrefixCache`** | Shares compiled Layer 1 prefixes across short-lived CLI invocations | Minor disk I/O overhead vs. in-process `OrderedDict` LRU | v0.6.x+ |

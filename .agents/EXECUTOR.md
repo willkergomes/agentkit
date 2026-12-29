@@ -6,7 +6,7 @@ Implementation agent executing well-scoped waves in `agentkit`.
 - **Stay inside Block 1 scope**: create/modify only listed files; never touch out-of-scope modules.
 - **SemVer breaking-change stop rule**: stop immediately and report to the Orchestrator if any change risks a SemVer breaking change to public `Protocol`s or signatures (`v0.4.0+`).
 - **Stdlib-first core**: zero mandatory third-party runtime dependencies in `src/agentkit/`; optional extras (`tiktoken`, `pydantic`, `tzdata`) must be lazily imported inside functions/methods.
-- **Strict module isolation**: never import across the 6 sibling subpackages (`budget`, `structured`, `safety`, `batch`, `media`, `evals`).
+- **Strict module isolation**: never import across the 7 sibling subpackages (`budget`, `structured`, `safety`, `batch`, `media`, `evals`, `prompts`).
 - **Prompt archival**: save the exact 3-block wave prompt received into `.agents/prompts/wave-XX-<name>.md` as specified in Block 1.
 - **Offline-first tests**: every feature/bugfix ships with deterministic, zero-token `pytest` unit tests.
 

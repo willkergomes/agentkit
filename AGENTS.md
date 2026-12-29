@@ -4,7 +4,7 @@ Read Hot docs first: `AGENTS.md`, `docs/SYNC_CONTEXT.md`, `.agents/ORCHESTRATOR_
 
 ## Non-Negotiable Constraints
 - **Python 3.11+ Stdlib-First Core**: Zero mandatory third-party runtime dependencies in `src/agentkit/` (`stdlib` + built-in `sqlite3` WAL only). Optional extras (`tiktoken`, `pydantic`, `tzdata`) belong strictly in `pyproject.toml` and MUST be lazily imported inside functions.
-- **Horizontal Module Isolation**: Keep all 6 subpackages (`budget`, `structured`, `safety`, `batch`, `media`, `evals`) strictly isolated via PEP 544 `Protocol`s (zero cross-subpackage imports). Never leak domain-specific schemas into `agentkit`.
+- **Horizontal Module Isolation**: Keep all 7 subpackages (`budget`, `structured`, `safety`, `batch`, `media`, `evals`, `prompts`) strictly isolated via PEP 544 `Protocol`s (zero cross-subpackage imports). Never leak domain-specific schemas into `agentkit`.
 - **Security**: Never hardcode secrets or pass API keys in URL query strings (use headers such as `x-goog-api-key` or `Authorization: Bearer`). `RedactionResult` and `GuardResult` must never store raw secrets or PII.
 - **Resilience & FinOps**: Classify transient vs. fatal errors (never blindly retry spend-cap/quota-exhausted errors). `DENY_ACTOR_QUOTA` must never mutate provider `CircuitBreaker` state. Never rely solely on in-memory usage counters across resumable runs.
 - **Offline-First Testing**: Every feature or bugfix ships with deterministic, zero-token `pytest` unit tests (`>= 90%` coverage).

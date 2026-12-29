@@ -2,9 +2,9 @@
 
 **Baseline**: `agentkit v0.5.1` (`pyproject.toml` and `agentkit.__version__`)
 
-## 1. Subpackage Topology (6 Isolated Subpackages)
+## 1. Subpackage Topology (7 Isolated Subpackages)
 
-`src/agentkit/` comprises exactly **6** horizontally isolated subpackages:
+`src/agentkit/` comprises exactly **7** horizontally isolated subpackages:
 
 | Subpackage | Core Responsibility | Spec |
 | --- | --- | --- |
@@ -14,6 +14,7 @@
 | `agentkit.batch` | `RunFingerprint`, `BatchRunner`, `SQLiteCheckpointStore`, `FlightRecorder`, `FileTraceStore`, `RingBufferJsonlTraceStore` | [004-batch-media-evals-spec.md](004-batch-media-evals-spec.md) |
 | `agentkit.media` | Streaming SHA-256 discovery, `MediaPreIndexer`, `SQLiteMediaCacheStore`, `AtomicJsonMediaCacheStore`, `prune_directory_lru` | [004-batch-media-evals-spec.md](004-batch-media-evals-spec.md) |
 | `agentkit.evals` | `DualLayerEvaluator` (L1 deterministic + L2 degradable judge), event-sourced `UsageReportBuilder`, Markdown renderers | [004-batch-media-evals-spec.md](004-batch-media-evals-spec.md) |
+| `agentkit.prompts` | Prefix-cache-stable persona/skill registry, stdlib Markdown loader, zero-token `RuleBasedSkillRouter`, LRU prefix cache, 3-layer `PromptCompiler` | [005-prompts-spec.md](005-prompts-spec.md) |
 
 ## 2. PEP 544 Horizontal Isolation & Stdlib-First Rules
 
@@ -24,7 +25,7 @@
 ## 3. Automated AST Governance (`tests/test_architecture_health.py`)
 
 Every test run enforces repository invariants via Python `ast` inspection:
-1. `test_zero_cross_subpackage_imports_via_ast()`: fails on any absolute or relative import crossing between `budget`, `structured`, `batch`, `media`, `evals`, and `safety`.
+1. `test_zero_cross_subpackage_imports_via_ast()`: fails on any absolute or relative import crossing between `budget`, `structured`, `batch`, `media`, `evals`, `safety`, and `prompts`.
 2. `test_zero_third_party_imports_in_core_via_ast()`: fails on any non-stdlib import at top-level (or `TYPE_CHECKING`) and restricts lazy imports strictly to `{"tiktoken", "pydantic", "tzdata"}`.
 3. `test_module_line_ceilings()`: enforces `DEFAULT_LINE_CAP = 500` lines per `.py` file under `src/agentkit/`, with explicit exception `EXPLICIT_LINE_CAPS = {"src/agentkit/budget/ledger.py": 820}`.
 4. `test_version_consistency_and_governance_docs()`: verifies `pyproject.toml` version matches `agentkit.__version__` and required governance/spec/OSS files exist and are non-empty.
@@ -32,7 +33,7 @@ Every test run enforces repository invariants via Python `ast` inspection:
 ## 4. Dual Consumption (`pip` & Selective Vendoring)
 
 - **Package install**: `pip install -e ".[dev]"` (or extras `[tiktoken]`, `[pydantic]`, `[tzdata]`).
-- **Selective vendoring**: `tools/vendor.py` (`AVAILABLE_MODULES = ("budget", "structured", "batch", "media", "evals", "safety")`) copies `agentkit/__init__.py` and selected subpackages into `<dest>/agentkit/`, writing `VENDOR_MANIFEST.json` with version, sorted module list, and POSIX relative path -> SHA-256 checksums.
+- **Selective vendoring**: `tools/vendor.py` (`AVAILABLE_MODULES = ("budget", "structured", "batch", "media", "evals", "safety", "prompts")`) copies `agentkit/__init__.py` and selected subpackages into `<dest>/agentkit/`, writing `VENDOR_MANIFEST.json` with version, sorted module list, and POSIX relative path -> SHA-256 checksums.
 
 ## 5. Mandatory Verification Gates
 

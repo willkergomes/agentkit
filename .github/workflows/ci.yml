@@ -34,7 +34,7 @@ jobs:
       - name: Verify non-editable wheel install (zero runtime deps)
         run: |
           python -m pip install --no-deps --target /tmp/agentkit_wheel_check .
-          PYTHONPATH=/tmp/agentkit_wheel_check python -c "import agentkit, agentkit.budget, agentkit.structured, agentkit.batch, agentkit.media, agentkit.evals, agentkit.safety; print('WHEEL_OK', agentkit.__version__)"
+          PYTHONPATH=/tmp/agentkit_wheel_check python -c "import agentkit, agentkit.budget, agentkit.structured, agentkit.batch, agentkit.media, agentkit.evals, agentkit.safety, agentkit.prompts; print('WHEEL_OK', agentkit.__version__)"
 
       - name: Zero-token E2E simulation smoke check
         run: python examples/simulate_routing.py

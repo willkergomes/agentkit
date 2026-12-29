@@ -187,3 +187,35 @@ def test_vendor_v050_budget_safety_structured_standalone(tmp_path: Path) -> None
     )
     assert res.returncode == 0, res.stderr
     assert "V050_VENDOR_OK" in res.stdout
+
+
+def test_vendor_single_module_prompts_standalone(tmp_path: Path) -> None:
+    dest = tmp_path / "out_prompts"
+    manifest = vendor_modules(dest, ["prompts"])
+    assert manifest["modules"] == ["prompts"]
+    assert manifest["version"] == agentkit.__version__
+
+    res = _run_isolated_python(
+        (
+            f"import sys; sys.path.insert(0, {str(dest)!r}); "
+            "from agentkit.prompts import ("
+            "    InMemoryPromptRegistry, PersonaProfile, PromptCompiler, "
+            "    SkillSelectionRequest, SkillSpec"
+            "); "
+            "reg = InMemoryPromptRegistry(); "
+            "reg.register_persona(PersonaProfile(persona_id='p1', role='Bot', system_preamble='Hi')); "
+            "reg.register_skill(SkillSpec(skill_id='s1', summary='S', instructions='Do it', keywords=('go',))); "
+            "out = PromptCompiler(reg).compile(SkillSelectionRequest(persona_id='p1', user_input='go')); "
+            "assert '## Skill: s1' in out.static_prefix\n"
+            "for absent in ('agentkit.budget', 'agentkit.structured', 'agentkit.safety'):\n"
+            "    try:\n"
+            "        __import__(absent)\n"
+            "        raise AssertionError(f'{absent} should not exist')\n"
+            "    except ModuleNotFoundError:\n"
+            "        pass\n"
+            "print('PROMPTS_ISOLATED_OK')\n"
+        ),
+        pythonpath=dest,
+    )
+    assert res.returncode == 0, res.stderr
+    assert "PROMPTS_ISOLATED_OK" in res.stdout

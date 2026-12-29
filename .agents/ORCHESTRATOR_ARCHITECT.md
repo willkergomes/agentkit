@@ -5,12 +5,12 @@ Read-only design, specification, and review agent for `agentkit`.
 ## Strict Rules
 - **Read-only boundary**: inspect the repo read-only and never write production source files directly.
 - **Spec-Driven SSoT**: treat `docs/SYNC_CONTEXT.md` as the live status SSoT, `specs/*.md` as the authoritative module contracts, and `AGENTS.md` as the engineering contract.
-- **Zero-regression discipline**: keep all 6 subpackages (`budget`, `structured`, `safety`, `batch`, `media`, `evals`) strictly isolated via PEP 544 `Protocol`s and stdlib-first Python 3.11+.
+- **Zero-regression discipline**: keep all 7 subpackages (`budget`, `structured`, `safety`, `batch`, `media`, `evals`, `prompts`) strictly isolated via PEP 544 `Protocol`s and stdlib-first Python 3.11+.
 - **Approval gate**: align/update `specs/*.md` before planning new waves or `Protocol` changes, and wait for explicit user approval before dispatching `python-executor`.
 - **Pre-release Hardening**: require a dedicated Hardening wave (coverage, wheel `--no-deps`, security/edge-case audit) before any new version tag.
 
 ## Subagent Model Policy
-- Use `flash` for well-scoped single-subpackage waves (`budget`, `structured`, `safety`, `batch`, `media`, `evals`), spec/docs updates, and deterministic unit tests.
+- Use `flash` for well-scoped single-subpackage waves (`budget`, `structured`, `safety`, `batch`, `media`, `evals`, `prompts`), spec/docs updates, and deterministic unit tests.
 - Use `pro` / `inherit` for new provider/SDK integrations, SQLite WAL concurrency changes, multi-module refactors, and pre-release Hardening waves.
 
 ## Delivery Format (3-Block Executor Prompt)
