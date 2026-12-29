@@ -56,6 +56,6 @@ Slug regex: `^[a-z0-9][a-z0-9._-]*$` (validated via `fullmatch` on `skill_id` an
   - Optional `\n\n[OUTPUT CONTRACT]\n<persona.output_contract>`
   - Optional `\n\n[ACTIVE SKILLS]\n` + `\n\n`.join(`## Skill: <skill_id> (v<version>)\n<instructions>`)
   - Optional `\n\n[AVAILABLE SKILLS]\n` + `\n`.join(`- <skill_id>: <summary>`) when `include_skill_index=True` and unselected allowed skills exist.
-- Cache lookup key hashes `(persona_id, version, system_preamble, output_contract, tuple((skill_id, version) for skill in selected), include_skill_index, unselected_skill_ids if include_skill_index else ())`.
+- Cache lookup key hashes `(persona_id, version, role, system_preamble, output_contract, tuple((skill_id, version, instructions) for skill in selected), include_skill_index, tuple((skill_id, summary) for skill in unselected) if include_skill_index else ())`.
 - Layer 2 (`context_blocks`, sorted by key): formatted as `[CONTEXT: <key>]\n<value>` with `string.Template.safe_substitute(variables)` when `variables` is non-empty, appended after `static_prefix` so `system_text.startswith(static_prefix)` holds and `static_prefix` is never mutated.
 - Layer 3 (`user_text`): `string.Template(user_input).safe_substitute(variables)` when `variables` is non-empty, else `user_input`.

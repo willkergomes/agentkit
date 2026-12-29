@@ -88,11 +88,19 @@ class PromptCompiler:
             (
                 persona.persona_id,
                 persona.version,
+                persona.role,
                 persona.system_preamble,
                 persona.output_contract,
-                tuple((skill.skill_id, skill.version) for skill in selected_skills),
+                tuple(
+                    (skill.skill_id, skill.version, skill.instructions)
+                    for skill in selected_skills
+                ),
                 request.include_skill_index,
-                unselected_skill_ids if request.include_skill_index else (),
+                (
+                    tuple((skill.skill_id, skill.summary) for skill in unselected_skills)
+                    if request.include_skill_index
+                    else ()
+                ),
             )
         )
 

@@ -16,6 +16,14 @@ Core modules have **zero mandatory third-party runtime dependencies** (Python 3.
 | `agentkit.media` | **Wave 2C (Implemented)** | Streaming SHA-256 discovery, `MediaPreIndexer`, `SQLiteMediaCacheStore` WAL, `AtomicJsonMediaCacheStore`, `prune_directory_lru` |
 | `agentkit.evals` | **Wave 3 (Implemented)** | `DualLayerEvaluator` (L1 deterministic + L2 degradable judge), event-sourced `UsageReportBuilder` (peak 60s RPM/TPM & mock filter), Markdown report renderers |
 | `agentkit.safety` | **Wave 6B + v0.5.0 (Implemented)** | 0-token `InputGuard` (size/spam/EN+PT-BR injection + XML fence escaping), checksum-validated PII/secret redactors, and `CodeAndEnvRedactor` (`sanitize_for_cloud`) |
+| `agentkit.prompts` | **Wave 10A–10B + v0.6.0 (Implemented)** | Prefix-cache-stable `InMemoryPromptRegistry`, stdlib Markdown skill loader (`load_skill_markdown` / `load_skills_from_dir`), 0-token `RuleBasedSkillRouter`, `LRUPromptPrefixCache`, and 3-layer `PromptCompiler` |
+
+## What's New in `v0.6.0`
+
+- **`agentkit.prompts` (7th isolated subpackage)**: stdlib-only persona/skill registry (`InMemoryPromptRegistry`), BOM-safe Markdown frontmatter loader (`load_skill_markdown`, `load_skills_from_dir`), deterministic 0-token `RuleBasedSkillRouter`, thread-safe `LRUPromptPrefixCache`, and 3-layer KV-cache-stable `PromptCompiler`.
+- **Content-aware prefix cache invalidation**: `PromptCompiler` lookup keys include `persona.role`, active `skill.instructions`, and (when `include_skill_index=True`) unselected `skill.summary`, preventing stale cache hits on `overwrite=True` without version bumps.
+- **E2E cross-module composition**: offline tests validate zero-token flow across `prompts` -> `safety` -> `budget` -> `batch` while preserving strict horizontal isolation.
+- **PEP 561 typing & PEP 639 packaging**: ships `agentkit/py.typed` and standard `license = "MIT"` metadata (zero `project.license` deprecation warnings).
 
 ## What's New in `v0.5.0`
 
@@ -31,7 +39,9 @@ Each subpackage stays strictly isolated (zero cross-subpackage imports). Host ap
 
 ```mermaid
 flowchart LR
-    Media["MediaPreIndexer (SHA-256 cache)"] --> Batch["BatchRunner (checkpoint + FlightRecorder)"]
+    Safety["InputGuard (0-token sanitize + XML wrap)"] --> Prompts["PromptCompiler (3-layer prefix cache)"]
+    Media["MediaPreIndexer (SHA-256 cache)"] --> Batch["BatchRunner (checkpoint + cache_key group)"]
+    Prompts --> Batch
     Batch --> Budget["BudgetRouter (pre-flight + SQLite WAL)"]
     Budget --> Structured["StructuredPipeline (Normalize -> Verify -> Repair)"]
     Structured --> Evals["UsageReportBuilder / DualLayerEvaluator"]
@@ -40,8 +50,8 @@ flowchart LR
 ## Documentation
 
 - [docs/SYNC_CONTEXT.md](docs/SYNC_CONTEXT.md) — Live project state, locked decisions, and wave checklist (SSoT).
-- [specs/000-architecture-and-modules.md](specs/000-architecture-and-modules.md) — Executable specs (`000`–`004`): [budget](specs/001-budget-spec.md), [structured](specs/002-structured-spec.md), [safety](specs/003-safety-spec.md), [batch / media / evals](specs/004-batch-media-evals-spec.md).
-- [docs/ARCHITECTURE_DECISIONS.md](docs/ARCHITECTURE_DECISIONS.md) — Architecture Decision Records (`ADR-001`–`ADR-006`).
+- [specs/000-architecture-and-modules.md](specs/000-architecture-and-modules.md) — Executable specs (`000`–`005`): [budget](specs/001-budget-spec.md), [structured](specs/002-structured-spec.md), [safety](specs/003-safety-spec.md), [batch / media / evals](specs/004-batch-media-evals-spec.md), [prompts](specs/005-prompts-spec.md).
+- [docs/ARCHITECTURE_DECISIONS.md](docs/ARCHITECTURE_DECISIONS.md) — Architecture Decision Records (`ADR-001`–`ADR-007`).
 - [docs/architecture.md](docs/architecture.md) — High-level architectural overview and cross-module composition flows.
 - [docs/roadmap.md](docs/roadmap.md) — Forward-looking `v0.5.0+` candidate evolutions.
 - [docs/market_positioning_and_strategy.md](docs/market_positioning_and_strategy.md) — Market comparison, 2-adapter discipline, 3-stage hybrid API map, and `wenna-agentkit` branding.

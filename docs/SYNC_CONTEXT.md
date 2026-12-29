@@ -2,7 +2,7 @@
 
 ## Current State
 
-- **Version**: `v0.5.1` (Python 3.11+, stdlib-first core with zero mandatory third-party runtime dependencies).
+- **Version**: `v0.6.0` (Python 3.11+, stdlib-first core with zero mandatory third-party runtime dependencies).
 - **Subpackages (7, strictly isolated)**: `budget`, `structured`, `safety`, `batch`, `media`, `evals`, `prompts`.
 - **Verification Baseline**: offline `pytest` (`--cov=agentkit --cov-fail-under=90`, including AST governance in `tests/test_architecture_health.py`), `mypy --strict`, `ruff check`, and CI wheel `--no-deps` smoke check.
 
@@ -34,3 +34,4 @@
 - [x] **Wave 08D — Pre-Release Hardening `v0.5.0`**: verified `v0.4.0` backwards compatibility and `fallback_on_response_format_error=False` default, hardened `LlamaServerClient` against `api_key` echoing in error messages, added `v0.5.0` edge-case/composition/vendoring smoke tests, updated `.agents/EXECUTOR.md` wheel-build note, and passed full verification gate
 - [x] **Wave 09 — `v0.5.1` Patch Release**: fixed `httpx.Client` vs. `HttpTransport` detection via `inspect.signature` (`_is_native_transport`), added exception class prefix in `_safe_request` errors, shipped PEP 561 `src/agentkit/py.typed` and PEP 639 `license = "MIT"` (`setuptools>=77.0`)
 - [x] **Wave 10A — `agentkit.prompts` (7th Subpackage), Spec 005 & ADR-007**: added isolated stdlib-only `agentkit.prompts` (`models`, `protocols`, `registry`, `router`, `compiler`), `specs/005-prompts-spec.md`, `ADR-007`, vendoring/AST/CI updates, and offline unit tests
+- [x] **Wave 10B — Pre-Release Hardening, E2E Composition Tests & `v0.6.0` Bump**: hardened `PromptCompiler` cache lookup key against unversioned `overwrite=True` updates (`persona.role`, active `skill.instructions`, unselected `skill.summary`), added E2E `prompts -> safety -> budget -> batch` composition tests, updated docs/metadata, and bumped `agentkit` to `v0.6.0`

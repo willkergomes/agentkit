@@ -218,3 +218,97 @@ def test_compiler_without_optional_sections_and_custom_router() -> None:
         SkillSelectionRequest(persona_id="minimal", user_input="Hi")
     )
     assert "## Skill: external-only (v1.0)" in custom_compiled.static_prefix
+
+
+def test_compiler_overwrite_without_version_bump_invalidates_cache() -> None:
+    registry = _build_registry()
+    compiler = PromptCompiler(registry)
+    req_idx = SkillSelectionRequest(
+        persona_id="architect",
+        user_input="Hello",
+        include_skill_index=True,
+    )
+
+    c0 = compiler.compile(req_idx)
+    assert c0.cache_hit is False
+    assert compiler.compile(req_idx).cache_hit is True
+
+    # (a) Updating persona.role with unchanged version invalidates cache.
+    registry.register_persona(
+        PersonaProfile(
+            persona_id="architect",
+            role="Distinguished Architect",
+            system_preamble="Design modular stdlib-first Python systems.",
+            version="2.0",
+            output_contract="Return strict JSON.",
+            default_skills=("core-style",),
+            allowed_skills=("core-style", "sql-skill", "sec-skill"),
+            max_skills=2,
+        ),
+        overwrite=True,
+    )
+    c_role = compiler.compile(req_idx)
+    assert c_role.cache_hit is False
+    assert c_role.cache_key != c0.cache_key
+    assert c_role.prompt_fingerprint != c0.prompt_fingerprint
+    assert "[ROLE: Distinguished Architect]" in c_role.static_prefix
+    assert compiler.compile(req_idx).cache_hit is True
+
+    # (b) Updating active skill.instructions with unchanged version invalidates cache.
+    registry.register_skill(
+        SkillSpec(
+            skill_id="core-style",
+            summary="Core style rules",
+            instructions="Use PEP 544 Protocols and keep modules <= 500 lines.",
+            version="1.0",
+            priority=10,
+        ),
+        overwrite=True,
+    )
+    c_instr = compiler.compile(req_idx)
+    assert c_instr.cache_hit is False
+    assert c_instr.cache_key != c_role.cache_key
+    assert c_instr.prompt_fingerprint != c_role.prompt_fingerprint
+    assert "keep modules <= 500 lines." in c_instr.static_prefix
+    assert compiler.compile(req_idx).cache_hit is True
+
+    # (c) Updating unselected skill.summary with include_skill_index=True invalidates cache.
+    registry.register_skill(
+        SkillSpec(
+            skill_id="sec-skill",
+            summary="Zero-trust secret redaction",
+            instructions="Never log raw secrets.",
+            version="1.0",
+            priority=30,
+            tags=("security",),
+        ),
+        overwrite=True,
+    )
+    c_summary = compiler.compile(req_idx)
+    assert c_summary.cache_hit is False
+    assert c_summary.cache_key != c_instr.cache_key
+    assert c_summary.prompt_fingerprint != c_instr.prompt_fingerprint
+    assert "- sec-skill: Zero-trust secret redaction" in c_summary.static_prefix
+
+    # When include_skill_index=False, unselected skill.summary does not affect cached prefix.
+    req_no_idx = SkillSelectionRequest(
+        persona_id="architect",
+        user_input="Hello",
+        include_skill_index=False,
+    )
+    c_no_idx_1 = compiler.compile(req_no_idx)
+    assert c_no_idx_1.cache_hit is False
+    registry.register_skill(
+        SkillSpec(
+            skill_id="sec-skill",
+            summary="Updated index-only summary",
+            instructions="Never log raw secrets.",
+            version="1.0",
+            priority=30,
+            tags=("security",),
+        ),
+        overwrite=True,
+    )
+    c_no_idx_2 = compiler.compile(req_no_idx)
+    assert c_no_idx_2.cache_hit is True
+    assert c_no_idx_2.cache_key == c_no_idx_1.cache_key
