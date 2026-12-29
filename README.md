@@ -10,17 +10,18 @@ Core modules have **zero mandatory third-party runtime dependencies** (Python 3.
 
 | Subpackage | Status | Responsibility |
 | --- | --- | --- |
-| `agentkit.budget` | **Wave 1 + v0.5.0 (Implemented)** | Pre-flight token estimation, SQLite WAL quota ledger (`quota_group_id`), `ActorQuotaGuard` (`PlanRegistry`, `GuardedBudgetRouter`), `TieredBudgetRouter`, `RetrySamplingPolicy`, circuit breaker, Gemini, OpenAI-compat & `LlamaServerClient` adapters, `TimeoutExecutor` |
+| `agentkit.budget` | **Wave 1 + v0.5.0 + v0.6.0 (Implemented)** | Pre-flight token estimation, SQLite WAL quota ledger (`quota_group_id`), `ActorQuotaGuard` (`PlanRegistry`, `GuardedBudgetRouter`), `TieredBudgetRouter`, `RetrySamplingPolicy`, circuit breaker, Gemini, OpenAI-compat, Cloudflare AI Gateway helpers & `LlamaServerClient` adapters, `TimeoutExecutor` |
 | `agentkit.structured` | **Wave 2A + v0.5.0 (Implemented)** | `extract_json` / `strip_thinking_and_fences`, `PipeTableSerializer`, zero-token immutable normalizers, `DefaultPayloadMerger` (`protected_keys`), `StructuredPipeline`, `ConversationalDraftEngine`, optional `PydanticVerifier` |
 | `agentkit.batch` | **Wave 2B (Implemented)** | `RunFingerprint`, `BatchRunner` (`cache_key` grouping, original order preserved), `SQLiteCheckpointStore` WAL, `FlightRecorder`, atomic `FileTraceStore` & `RingBufferJsonlTraceStore` |
 | `agentkit.media` | **Wave 2C (Implemented)** | Streaming SHA-256 discovery, `MediaPreIndexer`, `SQLiteMediaCacheStore` WAL, `AtomicJsonMediaCacheStore`, `prune_directory_lru` |
 | `agentkit.evals` | **Wave 3 (Implemented)** | `DualLayerEvaluator` (L1 deterministic + L2 degradable judge), event-sourced `UsageReportBuilder` (peak 60s RPM/TPM & mock filter), Markdown report renderers |
 | `agentkit.safety` | **Wave 6B + v0.5.0 (Implemented)** | 0-token `InputGuard` (size/spam/EN+PT-BR injection + XML fence escaping), checksum-validated PII/secret redactors, and `CodeAndEnvRedactor` (`sanitize_for_cloud`) |
-| `agentkit.prompts` | **Wave 10A–10B + v0.6.0 (Implemented)** | Prefix-cache-stable `InMemoryPromptRegistry`, stdlib Markdown skill loader (`load_skill_markdown` / `load_skills_from_dir`), 0-token `RuleBasedSkillRouter`, `LRUPromptPrefixCache`, and 3-layer `PromptCompiler` |
+| `agentkit.prompts` | **Wave 10A–10C + v0.6.0 (Implemented)** | Prefix-cache-stable `InMemoryPromptRegistry` & `ScopedPromptRegistry`, stdlib Markdown skill/bundle loaders (`load_skill_markdown` / `load_skills_from_dir` / `load_skill_bundles`), 0-token `RuleBasedSkillRouter`, `LRUPromptPrefixCache`, and 3-layer `PromptCompiler` |
 
 ## What's New in `v0.6.0`
 
-- **`agentkit.prompts` (7th isolated subpackage)**: stdlib-only persona/skill registry (`InMemoryPromptRegistry`), BOM-safe Markdown frontmatter loader (`load_skill_markdown`, `load_skills_from_dir`), deterministic 0-token `RuleBasedSkillRouter`, thread-safe `LRUPromptPrefixCache`, and 3-layer KV-cache-stable `PromptCompiler`.
+- **`agentkit.prompts` (7th isolated subpackage)**: stdlib-only persona/skill registry (`InMemoryPromptRegistry`, `ScopedPromptRegistry` with `project > global > builtin` shadowing and `<scope>:<id>` lookup), BOM-safe Markdown frontmatter & `SKILL.md` bundle loaders (`load_skill_markdown` with `name`/`description` aliases, `load_skills_from_dir`, `load_skill_bundles`), deterministic 0-token `RuleBasedSkillRouter`, thread-safe `LRUPromptPrefixCache`, and 3-layer KV-cache-stable `PromptCompiler`.
+- **Cloudflare AI Gateway helper (`agentkit.budget.providers.cloudflare`)**: stdlib anti-SSRF `CloudflareGatewayConfig`, `resolve_cf_gateway_url`, `is_cf_gateway_url`, `cf_gateway_headers_for_url`, and `make_cf_gateway_opener` (`add_unredirected_header` scoped strictly to `gateway.ai.cloudflare.com`).
 - **Content-aware prefix cache invalidation**: `PromptCompiler` lookup keys include `persona.role`, active `skill.instructions`, and (when `include_skill_index=True`) unselected `skill.summary`, preventing stale cache hits on `overwrite=True` without version bumps.
 - **E2E cross-module composition**: offline tests validate zero-token flow across `prompts` -> `safety` -> `budget` -> `batch` while preserving strict horizontal isolation.
 - **PEP 561 typing & PEP 639 packaging**: ships `agentkit/py.typed` and standard `license = "MIT"` metadata (zero `project.license` deprecation warnings).

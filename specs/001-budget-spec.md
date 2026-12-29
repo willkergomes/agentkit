@@ -70,6 +70,13 @@ Pre-flight token estimation, SQLite WAL quota ledger, EWMA calibration, circuit 
   - `HttpResponse` & `HttpTransport` protocol: duck-typed transport backed by stdlib `urllib` by default and compatible with `httpx.Client` / `httpx.MockTransport` without requiring `httpx` in core.
   - Telemetry & response models: `ServerProps`, `SlotTelemetry`, `ServerLiveTelemetry`, `LlmInvocationResult`.
   - Endpoints & methods: `/health`, `/models`, `/props`, `/tokenize`, `/slots`, `/infill`, and `chat()`.
+- Cloudflare AI Gateway helpers (`providers/cloudflare.py`, `v0.6.0` Wave 10C):
+  - `CF_GATEWAY_HOST = "gateway.ai.cloudflare.com"`, `CF_GATEWAY_COMPAT_SCHEME = "cf-gateway://compat"`, `DEFAULT_CF_PROVIDER_SLUGS`.
+  - `CloudflareGatewayConfig`: frozen config validating `account_id` and `gateway_name` against `^[A-Za-z0-9_-]{1,64}$` (anti-SSRF / anti-path-traversal), exposing `base_prefix` and `compat_url`.
+  - `is_cf_gateway_url(url)`: strict case-insensitive hostname match against `CF_GATEWAY_HOST`.
+  - `resolve_cf_gateway_url(config, provider_slug)`: resolves known provider aliases or validated clean relative paths (rejecting `..`, `.`, `://`, leading `/`, whitespace) onto `config.base_prefix`.
+  - `cf_gateway_headers_for_url(url, config)`: returns `{"cf-aig-authorization": "Bearer <token>"}` strictly when `config` has a non-empty token AND `is_cf_gateway_url(url)` is `True`.
+  - `make_cf_gateway_opener(token, *, transport=None)`: `urllib`-compatible opener using `req.add_unredirected_header("cf-aig-authorization", ...)` strictly for `CF_GATEWAY_HOST` URLs (prevents credential leakage on redirects or non-Cloudflare hosts).
 
 ## 9. Retry Sampling Policy (`retry.py`, `v0.5.0`)
 

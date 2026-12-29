@@ -9,8 +9,12 @@ import pytest
 from agentkit.prompts import (
     InMemoryPromptRegistry,
     PersonaProfile,
+    PromptCompiler,
     PromptRegistry,
+    ScopedPromptRegistry,
+    SkillSelectionRequest,
     SkillSpec,
+    load_skill_bundles,
     load_skill_markdown,
     load_skills_from_dir,
 )
@@ -211,3 +215,151 @@ def test_load_skills_from_dir_sorted_and_missing(tmp_path: Path) -> None:
 
     with pytest.raises(FileNotFoundError):
         load_skills_from_dir(tmp_path / "does_not_exist")
+
+
+def test_load_skill_markdown_aliases_and_fallback_id(tmp_path: Path) -> None:
+    alias_file = tmp_path / "SKILL.md"
+    alias_file.write_text(
+        "---\nname: alias-skill\ndescription: Loaded via SKILL.md aliases\nowner: ops\n---\n"
+        "Follow strict checklist.\n",
+        encoding="utf-8",
+    )
+    spec = load_skill_markdown(alias_file)
+    assert spec.skill_id == "alias-skill"
+    assert spec.summary == "Loaded via SKILL.md aliases"
+    assert spec.metadata == {"owner": "ops"}
+
+    fallback_file = tmp_path / "fallback.md"
+    fallback_file.write_text(
+        "---\ndescription: Uses directory fallback ID\n---\nBody text.\n",
+        encoding="utf-8",
+    )
+    fallback_spec = load_skill_markdown(fallback_file, fallback_id="dir-skill")
+    assert fallback_spec.skill_id == "dir-skill"
+    assert fallback_spec.summary == "Uses directory fallback ID"
+    assert fallback_spec.metadata == {}
+
+
+def test_load_skill_bundles_nested_and_bom(tmp_path: Path) -> None:
+    bundles_dir = tmp_path / "bundles"
+    bundles_dir.mkdir()
+    (bundles_dir / "not_a_dir.md").write_text("ignored", encoding="utf-8")
+
+    (bundles_dir / "empty-dir").mkdir()
+    (bundles_dir / "empty-dir" / "README.md").write_text("no skill here", encoding="utf-8")
+
+    z_dir = bundles_dir / "Zeta-Skill"
+    z_dir.mkdir()
+    (z_dir / "SKILL.md").write_text(
+        "---\nname: zeta-skill\ndescription: Zeta bundle\n---\nZeta instructions.\n",
+        encoding="utf-8",
+    )
+
+    a_dir = bundles_dir / "alpha-skill"
+    a_dir.mkdir()
+    (a_dir / "SKILL.md").write_bytes(
+        ("---\r\ndescription: Alpha BOM bundle\r\n---\r\nAlpha instructions.\r\n").encode(
+            "utf-8-sig"
+        )
+    )
+
+    loaded = load_skill_bundles(bundles_dir)
+    assert [s.skill_id for s in loaded] == ["alpha-skill", "zeta-skill"]
+    assert loaded[0].summary == "Alpha BOM bundle"
+    assert loaded[1].summary == "Zeta bundle"
+
+    with pytest.raises(FileNotFoundError):
+        load_skill_bundles(tmp_path / "missing-bundles")
+
+
+def test_scoped_prompt_registry_shadowing_namespacing_and_compiler() -> None:
+    project_reg = InMemoryPromptRegistry()
+    global_reg = InMemoryPromptRegistry()
+    builtin_reg = InMemoryPromptRegistry()
+
+    project_reg.register_persona(_make_persona("coder", role="Project Staff Engineer"))
+    builtin_reg.register_persona(_make_persona("coder", role="Builtin Engineer"))
+    builtin_reg.register_persona(_make_persona("reviewer", role="Builtin Reviewer"))
+
+    project_reg.register_skill(
+        _make_skill("sql-tuning", summary="Project SQL", instructions="Project SQL rules.")
+    )
+    global_reg.register_skill(
+        _make_skill("sql-tuning", summary="Global SQL", instructions="Global SQL rules.")
+    )
+    global_reg.register_skill(
+        _make_skill("docker", summary="Global Docker", instructions="Global Docker rules.")
+    )
+    builtin_reg.register_skill(
+        _make_skill("sql-tuning", summary="Builtin SQL", instructions="Builtin SQL rules.")
+    )
+    builtin_reg.register_skill(
+        _make_skill("git-flow", summary="Builtin Git", instructions="Builtin Git rules.")
+    )
+
+    scoped = ScopedPromptRegistry(
+        [("project", project_reg), ("global", global_reg), ("builtin", builtin_reg)]
+    )
+    assert isinstance(scoped, PromptRegistry)
+    assert scoped.scope_names == ("project", "global", "builtin")
+
+    # Precedence shadowing: project > global > builtin.
+    assert scoped.get_persona("coder").role == "Project Staff Engineer"
+    assert scoped.get_persona("reviewer").role == "Builtin Reviewer"
+    assert scoped.get_skill("sql-tuning").summary == "Project SQL"
+    assert scoped.get_skill("docker").summary == "Global Docker"
+    assert scoped.get_skill("git-flow").summary == "Builtin Git"
+
+    # Explicit namespaced lookup targets the requested scope without fallback.
+    assert scoped.get_persona("builtin:coder").role == "Builtin Engineer"
+    assert scoped.get_skill("builtin:sql-tuning").summary == "Builtin SQL"
+    assert scoped.get_skill("project:sql-tuning").summary == "Project SQL"
+    assert scoped.resolve_skill_source("sql-tuning")[0] == "project"
+    assert scoped.resolve_skill_source("docker")[0] == "global"
+    assert scoped.resolve_skill_source("builtin:sql-tuning") == (
+        "builtin",
+        builtin_reg.get_skill("sql-tuning"),
+    )
+
+    with pytest.raises(KeyError):
+        scoped.get_skill("project:docker")
+    with pytest.raises(KeyError):
+        scoped.get_persona("missing")
+    with pytest.raises(KeyError):
+        scoped.resolve_skill_source("missing")
+
+    # Deduplicated sorted lists keep highest-precedence definitions.
+    personas = scoped.list_personas()
+    assert [(p.persona_id, p.role) for p in personas] == [
+        ("coder", "Project Staff Engineer"),
+        ("reviewer", "Builtin Reviewer"),
+    ]
+    skills = scoped.list_skills()
+    assert [(s.skill_id, s.summary) for s in skills] == [
+        ("docker", "Global Docker"),
+        ("git-flow", "Builtin Git"),
+        ("sql-tuning", "Project SQL"),
+    ]
+
+    # Validation errors on scope setup.
+    with pytest.raises(ValueError, match="non-empty"):
+        ScopedPromptRegistry([])
+    with pytest.raises(ValueError, match="non-empty"):
+        ScopedPromptRegistry([("  ", project_reg)])
+    with pytest.raises(ValueError, match="Duplicate"):
+        ScopedPromptRegistry([("project", project_reg), ("project", global_reg)])
+
+    # Seamless integration with PromptCompiler.
+    compiler = PromptCompiler(scoped)
+    compiled = compiler.compile(
+        SkillSelectionRequest(
+            persona_id="coder",
+            user_input="Optimize SQL",
+            explicit_skills=("sql-tuning",),
+            include_skill_index=True,
+        )
+    )
+    assert "[ROLE: Project Staff Engineer]" in compiled.static_prefix
+    assert "Project SQL rules." in compiled.static_prefix
+    assert "Builtin SQL rules." not in compiled.static_prefix
+    assert compiled.unselected_skill_ids == ("docker", "git-flow")

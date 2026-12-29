@@ -10,7 +10,13 @@ from .models import (
     SkillSpec,
 )
 from .protocols import PromptPrefixCache, PromptRegistry, SkillRouter
-from .registry import InMemoryPromptRegistry, load_skill_markdown, load_skills_from_dir
+from .registry import (
+    InMemoryPromptRegistry,
+    ScopedPromptRegistry,
+    load_skill_bundles,
+    load_skill_markdown,
+    load_skills_from_dir,
+)
 from .router import LRUPromptPrefixCache, RuleBasedSkillRouter
 
 __all__ = [
@@ -22,11 +28,13 @@ __all__ = [
     "PromptPrefixCache",
     "PromptRegistry",
     "RuleBasedSkillRouter",
+    "ScopedPromptRegistry",
     "SkillMatch",
     "SkillRouter",
     "SkillSelectionRequest",
     "SkillSource",
     "SkillSpec",
+    "load_skill_bundles",
     "load_skill_markdown",
     "load_skills_from_dir",
 ]
